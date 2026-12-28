@@ -2,9 +2,7 @@
 
 # ensp-labdesk
 
-让 Agent 在 eNSP 中独立完成网络实验
-
-实验流程：提供参考图 → 编写拓扑与地址 → 启动设备 → 下发配置 → 验证结果 → 交付一个交互式拓扑网页。
+**让 AI Agent 根据题目和参考图搭建 eNSP 网络，验证连通性并交付离线报告。**
 
 [English](README.md)
 
@@ -13,103 +11,40 @@
 ![eNSP](https://img.shields.io/badge/eNSP-1.2-red)
 ![MCP](https://img.shields.io/badge/MCP-stdio-black)
 
+[快速开始](#快速开始) · [第一个实验](#第一个实验) · [实验流程](#实验流程) · [如何读报告](#如何读报告) · [工具参考](#工具参考) · [常见问题](#常见问题)
+
 </div>
 
----
+ensp-labdesk 是运行在 Windows 上的本地 MCP 服务。把实验题目或拓扑截图发给 Agent，它会先画出草图。**你在浏览器中核对设备、端口和地址并批准后，Agent 才能创建或修改工程。**
 
-## 目录
+![交互式报告示例，左侧显示总部与分部的路由器、终端和接口地址，右侧列出拓扑比对和两次连通检查](docs/images/report-overview.png)
 
-- [实验流程](#实验流程)
-- [环境要求](#环境要求)
-- [安装](#安装)
-- [接入 Agent](#接入-agent)
-- [实验目录](#实验目录)
-- [工具](#工具)
-- [设备启动](#设备启动)
-- [任务报告](#任务报告)
-- [开发](#开发)
-- [许可证](#许可证)
-- [声明](#声明)
+*报告界面使用项目自带模板和模拟数据。实际报告中，点击设备可以查看配置改动，点击链路可以核对两端地址和状态。*
 
-## 实验流程
+## 快速开始
 
-```mermaid
-flowchart LR
-  A[提供需求] --> B[plan_reference]
-  B --> C[分享网页链接、方案及假设]
-  C --> R[plan_review 打开浏览器审阅页]
-  R --> U{用户本人确认}
-  U -->|退回修改| B
-  U -->|同意| D[plan_confirm]
-  D --> E[编写拓扑及地址]
-  E --> F[ensp_reload_topo]
-  F --> G[ensp_start_devices]
-  G --> H[device_push_config]
-  H --> I[lab_verify]
-  I --> J[write_task_report]
-  J --> K[分享 reportLink]
-```
+### 准备环境
 
-### 网页草图与审阅
+- 在有交互式桌面和默认浏览器的 Windows 电脑上运行 MCP。项目要求 Windows 8.1 及以上、Python 3.10 及以上。下面的安装命令需要 Git。
+- 安装 eNSP，确认能找到 `eNSP_Client.exe`。本项目开发和测试使用 **eNSP 1.2.00.510**。
+- 双路由示例、无线设备及部分防火墙需要与 eNSP 匹配的 VirtualBox 和设备镜像。请自行安装，并先确认所需设备可以在 eNSP 中手动启动。
 
-1. Agent 按本次需求和参考图填写 `plan_reference`。优先传 `mermaid=""`，用 `expected.devices` 和 `expected.links` 描述设备和连线；`drawing` 只负责图上标注。不要自行生成 HTML、把网页放进 MCP 目录或用示例覆盖用户任务。
-2. 在对话中完整展示 `previewMarkdown`（只读网页链接、组网方案、假设），再调用 `plan_review` 打开本机浏览器审阅页。Agent 停下等待，不代点、不轮询。独立网页和审阅页使用同一个模板；只有审阅页能提交决定。
-3. 用户核对后勾选「我已查看并核对本次拓扑草图」，点击「确认并允许继续」，回到对话告知 Agent。用 `task_status` 核对 `reviewStatus=approved`，新计划才可 `plan_confirm(accepted=true)`。退回时先问修改意见；改图须重新提交。关闭、超时（10 分钟）、变更草图或服务重启均不能沿用原审批。
-4. 接续旧工程时先用 `task_status(refresh_preview=true)` 从原计划重建网页（不改计划、工程或授权），重复展示与人工审阅。重启后已确认的工程用 `task_resume(accepted=true)` 换取新任务 ID。平时 `task_status` 默认只读。
+### 安装
 
-#### Agent 填图示例
-
-以下是一次 `plan_reference` 调用的参数，不是固定实验。按题目替换设备、坐标、端口、分区、验收条件与假设。`x/y` 为设备中心；按参考图排布，或留空由模板自动分层。建图时复用已审阅的坐标及端口。
-
-```json
-{
-  "topo_path": "双路由互联.topo", "mermaid": "",
-  "task_requirements": "使用两台 AR2220 建立点对点链路并验证连通性。",
-  "summary": "AR1 和 AR2 使用 GE0/0/0 直连。", "assumptions": ["互联地址使用 10.0.0.0/30。"],
-  "expected": {
-    "devices": [{"name":"AR1","model":"AR2220","x":180,"y":160},{"name":"AR2","model":"AR2220","x":600,"y":160}],
-    "links": [{"left":"AR1","leftPort":"GE0/0/0","right":"AR2","rightPort":"GE0/0/0"}],
-    "checks": [{"target":"AR1","ping":"10.0.0.2"}]
-  },
-  "drawing": {
-    "title": "总部与分部互联", "notes": {"AR1":"总部","AR2":"分部"},
-    "zones": [{"name":"互联段","members":["AR1","AR2"],"subnet":"10.0.0.0/30"}],
-    "linkLabels": [{"caption":"点对点","leftAddress":"10.0.0.1/30","rightAddress":"10.0.0.2/30"}]
-  }
-}
-```
-
-`drawing` 的字段均可选。`linkLabels` 与 `expected.links` 同序等长，无标注的位置填 `{}`；`leftAddress/rightAddress` 对应声明的左右端，`caption` 可写 Trunk、VLAN、OSPF 区域等。标注不是配置或验收条件。终端地址、掩码、网关放在 `expected.devices`，验证要求放在 `expected.checks/manual`。简单 Mermaid 仍可用；与结构化数据并用时，设备 ID、连线和标注不可冲突。
-
-网页内置 SVG 图标和脚本，无需联网。标注视图显示分区、地址和说明，eNSP 视图只显示设备、连线与接口。红点表示规划端口，不表示现场状态。点击设备或连线可看详情，支持缩放、平移和打印。`previewHtml` 为只读网页绝对路径；审批页从当前计划独立渲染，仅通过本机回环地址临时提供。遇到 `REVIEW_UNAVAILABLE` 请检查交互式桌面和默认浏览器；无法绘制时请改用结构化数据。
-
-## 环境要求
-
-- Windows 8.1 及以上（Python 3.10 已不支持 Windows 7）
-- Python 3.10 或更高版本
-- 已安装的 eNSP，编写和测试时使用的版本为 **1.2.00.510**
-- 路由器、无线设备及部分防火墙镜像还需要与 eNSP 版本匹配的 VirtualBox。程序会从 `VBOX_MANAGE`、VirtualBox 注册表或 `Program Files` 中查找 `VBoxManage.exe`
-
-eNSP、VirtualBox 和设备镜像不随本仓库提供。
-
-## 安装
+在 PowerShell 中进入准备存放项目的目录（下文以 `D:\agent` 为例），运行以下命令。
 
 ```powershell
 git clone https://github.com/BovidJang/ensp-labdesk.git
-cd ensp-labdesk
+Set-Location ensp-labdesk
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-安装完成后，可以用 `.\.venv\Scripts\python -B -m ensp_labdesk` 确认服务能否正常加载。
+将 Agent 的工作目录设为 `D:\agent`。让工具目录 `ensp-labdesk` 和实验目录 `labs` 并列存放，两者不能互相包含。
 
-将 Agent 的工作目录设为项目和实验目录的上级目录，例如 `D:\agent`。MCP 放在 `D:\agent\ensp-labdesk`，任务文件只放在 `D:\agent\labs`。两者不能互相包含。
+### 接入 Agent
 
-## 接入 Agent
-
-你可以直接把 MCP 交给 Agent 自动配置，也可以按下面的示例手动配置。
-
-在 Agent 客户端的 MCP 配置中加入：
+在支持 stdio 的 MCP 客户端中添加服务。如果客户端使用 `mcpServers` 格式，将下面的服务条目合并到已有配置中。请按本机路径修改 `command`、`ENSP_HOME` 和 `ENSP_WORKSPACE`。其他客户端可在其 stdio 设置中填写相同的命令、参数和环境变量。
 
 ```json
 {
@@ -126,144 +61,273 @@ python -m venv .venv
 }
 ```
 
+保存并重新加载 MCP，然后请 Agent 做一次只读检查。
 
-| 变量             | 作用                                                        |
-| ---------------- | ----------------------------------------------------------- |
-| `ENSP_HOME`      | eNSP 安装目录，其中应有 `eNSP_Client.exe`                   |
-| `ENSP_WORKSPACE` | 实验根目录，建议指定绝对路径。未指定时使用启动工作目录下的 `labs`；从仓库内启动时使用仓库旁的 `labs` |
-| `VBOX_MANAGE`    | 可选。`VBoxManage.exe` 的完整路径。未设置时从注册表查找     |
+> 调用 ensp_status 和 list_models，告诉我是否找到了 eNSP、实验目录在哪里，以及是否支持 AR2220。
 
-保存配置后重新加载 MCP，服务名为 `ensp-labdesk`。
+确认 `installed=true`、`workspace` 指向预期的 `labs` 目录，且型号列表包含 `AR2220`。这一步无需启动 eNSP，`running=false` 也可以继续。
+
+<details>
+<summary>环境变量与手动启动检查</summary>
+
+| 变量 | 设置方法 |
+| --- | --- |
+| `ENSP_HOME` | 指向包含 `eNSP_Client.exe` 的目录，查找和运行客户端时必需。 |
+| `ENSP_WORKSPACE` | 建议填实验根目录的绝对路径。默认使用启动目录下的 `labs`，从源码目录启动时使用仓库旁的 `labs`。在名为 `labs` 的目录中启动时直接使用该目录。 |
+| `VBOX_MANAGE` | 可选。指定 `VBoxManage.exe` 的完整路径。程序还会查找 VirtualBox 注册表项和 `Program Files` 下的默认位置。 |
+| `ENSP_START_XY` | 可选。用 `x,y` 指定启动按钮相对窗口外框左上角的坐标。通常保留自动定位。 |
+
+在仓库根目录运行 `.\.venv\Scripts\python.exe -B -m ensp_labdesk` 可以检查服务能否加载。stdio 服务启动后会等待客户端输入，终端可能一直没有输出。按 `Ctrl+C` 停止手动启动的进程，随后在客户端里验证连接。
+
+</details>
+
+## 第一个实验
+
+复制这段话发给 Agent 即可。无需手写 JSON。
+
+> 请在 eNSP 中创建名为 two-routers 的实验。用两台 AR2220 路由器 AR1、AR2，通过各自的 GE0/0/0 直连。
+> 给 AR1 配置 10.0.0.1/30，给 AR2 配置 10.0.0.2/30。
+> 先展示草图、方案和假设，打开审阅页等我确认。重载 eNSP 前提醒我保存旧工程并征得我的同意。
+> 配置完成后，从 AR1 ping AR2，再从 AR2 ping AR1。核对实际拓扑与方案，给我一份包含两次检查结果的离线 HTML 报告。
+
+![双路由示例的只读草图，AR1 与 AR2 通过 GE0/0/0 直连，右侧列出组网方案与验收条件](docs/images/topology-preview.png)
+
+*上图用示例数据渲染。红点表示规划端口。对话里的草图链接供查看，只有自动打开的本机审阅页可以提交决定。*
+
+1. **核对草图。** 检查两端接口和地址。若需调整，点击「退回修改」并告诉 Agent 修改意见。若无误，勾选「我已查看并核对本次拓扑草图」，点击「确认并允许继续」，然后回到对话告诉 Agent 已通过。
+2. **保存旧工程。** 重载会强制关闭当前 eNSP 客户端，未保存的改动会丢失。保存后再同意重载。若窗口标题中没有工程名，还需核对画布。
+3. **查看结果。** 在报告总览中核对拓扑静态检查、方案比对和两个方向的 ping。默认示例路径为 `D:\agent\labs\two-routers\two-routers.report.html`。跨电脑查看时请复制 HTML 文件，`reportLink` 只指向本机文件。
+
+## 实验流程
+
+```mermaid
+flowchart LR
+  A[提交需求] --> B[生成草图] --> C{本人审阅}
+  C -->|退回修改| B
+  C -->|批准| D[建图与校验] --> E[启动与配置] --> F[验收与报告]
+```
+
+### Agent 如何执行
+
+1. **准备方案。** 新实验调用 `plan_reference`，传入 `<任务名>.topo`、完整的非敏感需求、摘要和假设。它只生成计划和只读草图。后续把返回的 `topo` 传给 `topo_path`，把 `taskId` 传给 `task_id`。
+2. **等待审阅。** 在对话中完整展示 `previewMarkdown`，再调用 `plan_review` 打开本机临时审阅页并停下等待本人反馈。禁止代点、模拟审批或轮询。批准前不得建工程、启动设备、配置、验收或生成报告。
+3. **确认当前版本。** 用户回复后用 `task_status` 核对 `reviewStatus=approved`。本次服务中新建的计划才调用 `plan_confirm(accepted=true)`。被退回时先询问修改意见，修改后重新提交并审阅。
+4. **构建拓扑。** 新工程先 `topo_create`，已有工程直接编辑。沿用审阅过的坐标和端口，完成后调用 `topo_validate`，用 `topo_diff` 比对方案。编辑磁盘拓扑会使原窗口绑定和验收结果失效。
+5. **启动与配置。** 用户同意关闭旧窗口后调用 `ensp_reload_topo(confirm_close=true)`。若 `requiresProjectConfirmation=true`，请用户核对画布后再向 `ensp_start_devices` 传 `confirm_project=true`。检查控制台就绪情况，再用 `device_push_config` 配置设备。
+6. **验收与交付。** 有结构化计划时用 `lab_verify` 做整体验收，分别检查 `ok`、`errorCode` 和 `verification.passed`。失败后修正并重测。通过后用 `write_task_report` 生成报告，向用户发送 `reportLink`。
+
+**接续旧计划时**，先用 `task_status(refresh_preview=true)` 取回计划并重建只读页面。完整展示后再打开审阅页，等待用户反馈并通过 `task_status` 核对 `reviewStatus=approved`。MCP 重启后，审批通过时用 `task_resume(accepted=true)` 获取新的 `taskId`，重新加载已有工程并验证。按 `allowedActions` 和 `recommendedAction` 判断下一步。
+
+## 支持范围与限制
+
+| 场景 | 自动化范围 | 需要人工处理的部分 |
+| --- | --- | --- |
+| 参考图与拓扑 | Agent 解读题目或图片，MCP 绘制草图、编辑工程、检查端口与地址。 | 核对推测的型号、接口和网段，在浏览器中审阅。 |
+| 路由器与交换机 | 后台启动设备，不移动鼠标。通过 Console 下发配置、保存并检查回显。 | 保持 eNSP 窗口未最小化，处理阻塞弹窗。 |
+| 终端与无线 | PC、Server、Client、STA 支持地址、掩码和网关。STA 为无线终端，不能接网线。 | 无 Console 的实验需要人工验证连通性。 |
+| Cloud 与 Server | 可以添加设备，配置支持的拓扑属性。 | Cloud 绑定真实网卡，以及 Server 的 DNS、HTTP、FTP 服务设置需在 eNSP 界面完成。 |
+
+具体型号、接口范围和 Console 支持情况以 `list_models` 为准。
 
 ## 实验目录
 
-新任务传 `office.topo`，服务会自动使用 `labs\office\office.topo`。`plan_reference` 返回 `taskDir`（本次任务目录）和 `topo`（工程绝对路径），后续调用直接使用 `topo`。已按子目录指定的路径和旧版平铺工程保留原位置，不自动搬迁。`ensp_status` 返回实验根目录 `workspace`。
+新任务传 `two-routers.topo`，服务会选用 `labs\two-routers\two-routers.topo`。显式子目录和旧版平铺工程保留原位置。以 `ensp_status.workspace` 为实验根目录，以 `plan_reference` 返回的 `taskDir` 和 `topo` 为实际路径。
 
-**Agent 的所有实验文件都必须放在 `taskDir` 内。** 包括截图、参考图裁剪、辅助脚本、配置、桥接程序、日志、临时依赖和缓存。调用前需要处理图片时，使用 `labs\<任务名>\`。不可在 MCP 源码目录、`.tmp` 或 `.venv` 里写实验文件，也不可向 MCP 环境安装实验所需的依赖。运行辅助工具时应以任务目录为工作目录，并用 `python -B` 禁止写字节码。
-
-服务会校验每个写入路径，包括拓扑临时文件、计划、日志、报告、结构图和按钮缓存，并拒绝越界路径和可重定向写入的文件链接。直接由 Agent 运行的外部命令不经过 MCP，需由 Agent 和工作区规则遵守同一限制。
-
-每个任务目录中会留下下列文件：
-
-
-| 文件                   | 内容                         |
-| ---------------------- | ---------------------------- |
-| `<name>.topo`          | eNSP 工程文件                |
-| `<name>.preview.html` | 当前计划的离线只读拓扑网页 |
-| `<name>.plan.json`     | 参考图与用户确认记录         |
-| `<name>.journal.jsonl` | 设备和连线变更、启动、配置、命令和探测记录 |
-| `<name>.report.html`   | 唯一的最终交付页：拓扑、设备改动和验收结果 |
-| `ui-buttons.json`      | 使用窗口消息时缓存的启动按钮位置与窗口尺寸 |
-
-UI Automation 直接调用按钮时不需要坐标文件。使用窗口消息时，服务按客户区尺寸复用坐标；尺寸不匹配时会重新测量。
-
-## 工具
-
-
-| 工具                 | 作用                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| `plan_reference`     | 根据 `task_requirements`、`expected` 和 `drawing` 生成网页，返回 `taskId`、`previewHtml` 和 `previewMarkdown`                      |
-| `plan_review` | 在本机浏览器中打开或复用当前版本的审阅页，等待用户操作。 |
-| `plan_confirm` | 提交用户在本机窗口给出的批准，或用 `accepted=false` 撤回授权。 |
-| `list_models`        | 列出支持的型号、接口范围（如 `GE0/0/1-24`）和是否有命令行                                        |
-| `ensp_status`        | 查看安装路径、进程、窗口，以及 `2000–2099` 端口上已打开的命令行                                    |
-| `topo_create`        | 新建空工程                                                                                        |
-| `topo_add_devices`   | 添加设备。PC、Server、Client、STA 支持 `ip`、`mask`、`gateway`。掩码可写 `255.255.255.0` 或 `24`。路由器和交换机接口地址请用 `device_push_config`。 |
-| `topo_connect`       | 连接两台设备。接口可写 `GE0/0/0`、`GigabitEthernet0/0/0` 或 `G0/0/0`，省略时自动选择空闲接口；串口与以太网口不能互连 |
-| `topo_set_terminal`  | 修改终端参数。新增和修改时，PC、Server、Client 支持 `dns1`，仅 PC 支持 `dns2` 和 `dhcp`。 |
-| `topo_inspect`       | 读取设备、命令行端口、空闲接口（范围写法）、终端地址摘要和连线                                    |
-| `ensp_reload_topo`   | 结束当前 eNSP 进程（不保存旧画面）并重新打开工程，`confirm_close` 必须为 `true`                    |
-| `ensp_start_devices` | 后台启动设备、等待命令行，并处理启动失败和长时间停留在加载中的设备，不移动真实鼠标 |
-| `device_exec`        | 在已启动的设备上执行命令，`target` 可以是设备名或命令行端口号                                      |
-| `device_push_config` | 进入系统视图逐条下发配置，命令中不要自带 `system-view` 和 `return`；遇到错误立即停止且不保存       |
-| `device_probe`       | `ping` 指定地址，或用 `checks` 查看 `interface`、`route`、`vlan`、`arp`                            |
-| `write_task_report`  | 写入一个离线 HTML，返回绝对路径 `report` 和分享链接 `reportLink`。`problems` 可补充问题说明。 |
-
-`device_probe` 只有在丢包率为 `0.00%` 或 `0.0%` 时才判定为可达。
-
-### 补充工具（共 35 个）
-
-| 工具 | 参数与用途 |
+| 文件 | 用途 |
 | --- | --- |
-| `task_status` / `task_resume` | 查看进度或接续工程，详见[网页草图与审阅](#网页草图与审阅)。 |
-| `task_checkpoint` | 可选 `title`。保存磁盘 `.topo`（含标注），返回 `checkpointId`；不是虚拟机或运行配置快照。 |
-| `task_rollback` / `task_reset` | `confirm=true`；先自动备份，再按 `checkpoint_id` 校验并恢复，或重建空拓扑。不会关闭设备；完成后必须重新加载。 |
-| `topo_update_device` | `name`、可选 `new_name`、`x`、`y`、`terminal`。保留 ID 与连线。 |
-| `topo_disconnect` / `topo_remove_device` | 断线传 `left/right` 和可选 `left_port/right_port`，多条并行线须唯一匹配。删除设备须 `name` 和 `confirm=true`，同时删除关联连线。 |
-| `topo_set_terminals` | 批量 `terminals=[{name,ip,mask,gateway,dns1,dns2,dhcp}]`，全部校验后一次写入。单台和批量均保留未传字段；显式空字符串清除地址，布尔 `false` 关闭 DHCP。 |
-| `topo_validate` / `topo_diff` | 校验端口、线缆、地址与网关。`topo_diff` 使用 `expected` 或计划中的结构化参考；仅能自动解析纯节点、简单连线的 Mermaid，复杂图请声明设备和连线。 |
-| `topo_auto_layout` / `topo_add_label` | 分层排版 `columns=4`；传 `text,x,y` 写入工程图注，随拓扑显示在报告中。仅指定 `export_svg=true` 时另存 SVG。 |
-| `device_status_batch` | 可选 `targets`，只看当前工程的 Console 状态。批量读取最多并发 4 路，同一端口串行。 |
-| `device_save_config` | 只保存 `target` 当前运行配置，不重放旧命令。 |
-| `device_verify` | 对指定设备执行 `ping` 或 `expect` 中声明的只读检查与文本匹配。 |
-| `lab_verify` | 汇总静态检查、预期拓扑、计划和本次的设备断言、`manual_results`。明确要求的人工项不可省略。 |
-| `lab_snapshot` | 写入当前状态 JSON 和带标注的 SVG。可选 `screenshot=true, confirm_capture=true`，只截当前绑定的 eNSP 窗口；未确认不截屏。 |
-| `report_preview` | 返回完整 HTML 正文，不写文件、不改变阶段。默认只用工程和本轮记录；`collect_live=true` 额外采集运行配置。 |
+| `<name>.preview.html` | 可缩放、平移和打印的离线只读草图 |
+| `<name>.plan.json` | 需求、方案、假设和确认记录。重启服务后需要重新审阅 |
+| `<name>.topo` | 审阅通过后创建的可编辑 eNSP 工程 |
+| `<name>.journal.jsonl` | 拓扑变更、启动、配置、命令和检查记录 |
+| `<name>.report.html` | 包含图标、样式、交互脚本和报告数据的独立网页 |
+| `ui-buttons.json` | 窗口消息模式按需缓存的启动按钮位置和窗口尺寸 |
 
-### 结构化验收示例
+**所有实验文件都放进本任务的 `taskDir`。** 首次调用前处理参考图时，先用 `labs\<任务名>\`。截图、裁剪图、脚本、配置、桥接程序、日志、临时依赖和缓存也遵守此规则。辅助命令以任务目录为工作目录，使用 `python -B`。不要写入 MCP 仓库、`.tmp` 或 `.venv`，也不要把实验依赖安装进 MCP 环境。服务会校验输出路径并拒绝越界写入和重定向文件链接，Agent 自行执行的外部命令需遵守同一限制。
 
-`plan_reference` 的可选 `expected` 字段示例。`devices` 按名称精确比较，其他属性仅比较显式声明的字段；省略 `links` 不比较连线，空数组表示期望无连接。`checks` 只针对本工程的已确认设备，不会推测自然语言需求是否满足。
+### 如何读报告
+
+- **总览**显示已通过和待核对的检查、最近连通结果、问题和原始需求。可以从检查结果跳到对应设备。
+- **拓扑**可在标注视图和 eNSP 原坐标视图之间切换。绿点表示物理和协议均为 UP，红点表示存在 DOWN，灰点表示状态未知。点击链路查看两端接口、地址、VLAN 和数据来源。
+- **设备**支持按名称、IP、VLAN 或协议搜索。点击设备查看前后变化、命令、保存结果、当前配置和检查记录。蓝标统计改动记录条数，包含未成功的操作。
+
+导出默认 `collect_live=true`，只回读当前绑定工程。接口地址依次取自实时接口摘要、运行配置和最近成功的命令。终端参数取自工程。方案标注和拓扑编辑前的历史记录不能充当本轮实测证据。已交付且工程未变时，当前授权会话可通过 `task_status` 找回报告链接。
+
+## 工具参考
+
+共 35 个工具。展开各组查看用途和关键参数。调用时遵守 `allowedActions`、`mustStop` 和 `requiresUserConfirmation`，具体参数以客户端列出的工具签名为准。
+
+<details>
+<summary>环境、审阅与任务恢复（10 个）</summary>
+
+| 工具 | 用途 |
+| --- | --- |
+| `ensp_status` | 查看实验根目录、客户端路径、进程、窗口和已打开的 Console 端口（2000–2099）。 |
+| `list_models` | 查询型号、接口编号范围和 Console 支持情况。 |
+| `plan_reference` | 提交方案，返回 `taskId`、`topo`、`taskDir`、`previewHtml` 和 `previewMarkdown`。 |
+| `plan_review` | 在默认浏览器打开或复用当前草图的临时本机审阅页。 |
+| `plan_confirm` | 提交用户对当前版本的批准。`accepted=false` 撤回本轮授权。 |
+| `task_status` | 默认只读。`refresh_preview=true` 仅重建草图页面，保留工程、计划和授权状态。 |
+| `task_resume` | 服务重启并重新审阅后换取新任务 ID，清除旧窗口绑定和验收结果。 |
+| `task_checkpoint` | 可传 `title`，保存磁盘工程和图注，返回 `checkpointId`。 |
+| `task_rollback` | 用户同意后传 `confirm=true` 和 `checkpoint_id`，先自动备份再恢复。 |
+| `task_reset` | 用户同意后传 `confirm=true`，备份当前工程并重建空拓扑，保留需求与检查点。 |
+
+检查点只覆盖磁盘文件。回滚和重置不会恢复虚拟机内存或运行配置，之后须重新加载。普通编辑保留历史，改名后记录跟随原设备。回滚、重置和外部替换工程会开始新的记录。
+
+</details>
+
+<details>
+<summary>创建、编辑与校验拓扑（13 个）</summary>
+
+| 工具 | 用途 |
+| --- | --- |
+| `topo_create` | 创建空工程。工程已存在时继续编辑。 |
+| `topo_add_devices` | 批量添加设备，每项必填 `name` 和 `model`，可指定中心坐标 `x`、`y`。 |
+| `topo_connect` | 传 `left`、`right`，可指定 `leftPort`、`rightPort`。接受 `GE0/0/0`、`GigabitEthernet0/0/0` 或 `G0/0/0`，省略时选择空闲接口。串口与以太网不能互连。 |
+| `topo_set_terminal` | 增量设置单台终端，掩码可用 `24` 或 `255.255.255.0`。 |
+| `topo_set_terminals` | 用 `terminals` 批量修改，全部校验通过后一次写入。 |
+| `topo_update_device` | 按 `name` 修改 `new_name`、坐标或 `terminal`，保留设备 ID 与连线。 |
+| `topo_disconnect` | 断开唯一匹配的连线。平行链路用 `left_port` 和 `right_port` 区分。 |
+| `topo_remove_device` | 确认后传 `name`、`confirm=true`，移除设备及关联连线。 |
+| `topo_inspect` | 读取磁盘设备、端口范围、终端参数和连线。 |
+| `topo_validate` | 检查设备、Console、端口占用、连线、地址和网关。 |
+| `topo_diff` | 用传入的 `expected`、已保存的结构化计划或简单 Mermaid 图比对工程。 |
+| `topo_auto_layout` | 按层排版，默认 `columns=4`。 |
+| `topo_add_label` | 传 `text`、`x`、`y` 写入原生 `txttip` 图注。仅 `export_svg=true` 时另存 SVG。 |
+
+PC、Server、Client、STA 可设置 `ip`、`mask` 和 `gateway`。前三种还支持 `dns1`，仅 PC 支持 `dns2` 和 `dhcp`。更新时保留未传字段，空字符串清除地址，`dhcp=false` 关闭自动获取。路由器和交换机接口地址通过 `device_push_config` 配置。
+
+</details>
+
+<details>
+<summary>启动设备、查看状态与配置（6 个）</summary>
+
+| 工具 | 用途 |
+| --- | --- |
+| `ensp_reload_topo` | 经用户同意后强制关闭当前客户端并重开工程。必须传 `confirm_close=true`。 |
+| `ensp_start_devices` | 后台启动，默认等待 120 秒。检查 `ready`、`allReady`、`failures` 和 `restarts`。 |
+| `device_status_batch` | 可传 `targets`，只查询当前工程。批量读取最多并发 4 路，同一端口串行。 |
+| `device_exec` | 在已确认并启动的工程中按设备名或 Console 端口指定 `target`。每条命令仅允许单行 `display`、`dis` 或 `return`。 |
+| `device_push_config` | 自动进入系统视图，逐条下发，默认保存。列表中不要加入 `system-view`、`return` 或 `save`。遇错停止，已执行的命令可能仍然生效。 |
+| `device_save_config` | 只保存当前运行配置，不重放旧命令。 |
+
+保留 `start_x=-1`、`start_y=-1` 时优先通过 Windows PowerShell 调用 UI Automation 的 `InvokePattern`。若按钮不支持调用，服务通过定向窗口消息操作 eNSP 自绘工具栏，按客户区尺寸复用或重新测量按钮位置。可同时指定两个坐标或设置 `ENSP_START_XY`。UIA 超时或结果不明时停止，避免重复启动。
+
+`startMethod` 为 `uia` 或 `win32`，`mouse=false` 表示未移动鼠标。窗口可被遮挡，不能最小化。服务只处理单个 eNSP 客户端。清理克隆时同时匹配已知名称和工程设备 UUID，跳过 `AR_Base` 等模板。路由器长时间加载时，可针对匹配的克隆重试一次。
+
+</details>
+
+<details>
+<summary>探测、验收与交付（6 个）</summary>
+
+| 工具 | 用途 |
+| --- | --- |
+| `device_probe` | 探测一个实验内 IPv4 地址，或通过 `checks` 查询 `interface`、`route`、`vlan`、`arp`、`config`。 |
+| `device_verify` | 对一台设备执行 `ping` 或 `expect` 断言，按脱敏后回显中的字面文本匹配。 |
+| `lab_verify` | 汇总拓扑检查、方案比对、计划和本次补充的设备断言、`manual_results`。 |
+| `lab_snapshot` | 保存状态 JSON 和标注 SVG。经用户确认后传 `screenshot=true`、`confirm_capture=true`，只截取绑定窗口。 |
+| `report_preview` | 返回 HTML 正文，不写文件、不改变阶段。默认 `collect_live=false`。 |
+| `write_task_report` | 返回报告绝对路径 `report` 和本地链接 `reportLink`。`problems` 可补充问题说明。 |
+
+- ping 目标限当前终端、成功配置中记录的接口地址、已确认计划的 `expected.devices[].ip` 或 `expected.checks[].ping`。部分丢包会重试一次。最后一次回显正常且显示零丢包（如 `0.00%`）才判定可达。仅查看状态不能完成验收。
+- `lab_verify(snapshot=true)` 同时保存 JSON 和 SVG，经用户确认并加上 `confirm_capture=true` 才截屏。报告只列出快照文件名。**截图和原始工程备份未经脱敏**，请先核对内容。文本过滤也有局限，勿使用生产凭据。
+- 配置变化后重新验收。未通过时，仅在用户明确同意后才可用 `accept_incomplete=true` 导出注明未完成的报告，任务保持开放。
+
+</details>
+
+### 参数示例
+
+<details>
+<summary>双路由实验的完整 plan_reference 参数</summary>
 
 ```json
 {
-  "devices": [{"name":"R1","model":"AR2220"},{"name":"PC1","model":"PC","ip":"192.0.2.2","mask":24}],
-  "links": [{"left":"R1","right":"PC1","leftPort":"GE0/0/0"}],
-  "checks": [{"target":"R1","ping":"192.0.2.2","expect":{"interface":"192.0.2.1/24"}}],
+  "topo_path": "two-routers.topo",
+  "mermaid": "",
+  "task_requirements": "请在 eNSP 中创建名为 two-routers 的实验。用两台 AR2220 路由器 AR1、AR2，通过各自的 GE0/0/0 直连。给 AR1 配置 10.0.0.1/30，给 AR2 配置 10.0.0.2/30。先展示草图、方案和假设，打开审阅页等我确认。重载 eNSP 前提醒我保存旧工程并征得我的同意。配置完成后，从 AR1 ping AR2，再从 AR2 ping AR1。核对实际拓扑与方案，给我一份包含两次检查结果的离线 HTML 报告。",
+  "summary": "AR1 与 AR2 通过 GE0/0/0 直连，分别使用 10.0.0.1/30 和 10.0.0.2/30。",
+  "assumptions": [],
+  "expected": {
+    "devices": [
+      {"name": "AR1", "model": "AR2220", "x": 180, "y": 160},
+      {"name": "AR2", "model": "AR2220", "x": 600, "y": 160}
+    ],
+    "links": [
+      {"left": "AR1", "leftPort": "GE0/0/0", "right": "AR2", "rightPort": "GE0/0/0"}
+    ],
+    "checks": [
+      {"target": "AR1", "ping": "10.0.0.2"},
+      {"target": "AR2", "ping": "10.0.0.1"}
+    ]
+  },
+  "drawing": {
+    "title": "双路由互联 · 示例",
+    "notes": {"AR1": "总部", "AR2": "分部"},
+    "zones": [{"name": "互联段", "members": ["AR1", "AR2"], "subnet": "10.0.0.0/30"}],
+    "linkLabels": [
+      {"caption": "点对点", "leftAddress": "10.0.0.1/30", "rightAddress": "10.0.0.2/30"}
+    ]
+  }
+}
+```
+
+- 按实际需求填写参数。优先传 `mermaid=""` 并提供 `expected.devices` 和 `expected.links`。`x`、`y` 表示设备中心，可按参考图填写或省略以自动分层。若使用简单 Mermaid，传图表正文，节点 ID、连线和标注须与结构化数据一致。
+- `drawing` 只控制展示。`linkLabels` 与 `expected.links` 同序等长，无标注的位置用 `{}`。`leftAddress` 和 `rightAddress` 跟随声明的端点。建图后还需配置接口，两个方向的检查分别写入 `checks`。
+
+</details>
+
+<details>
+<summary>路由器连接 PC 时的 expected 与人工验收</summary>
+
+```json
+{
+  "devices": [
+    {"name": "R1", "model": "AR2220"},
+    {"name": "PC1", "model": "PC", "ip": "192.0.2.2", "mask": 24}
+  ],
+  "links": [{"left": "R1", "right": "PC1", "leftPort": "GE0/0/0"}],
+  "checks": [
+    {"target": "R1", "ping": "192.0.2.2", "expect": {"interface": "192.0.2.1/24"}}
+  ],
   "manual": ["核对终端画面"]
 }
 ```
 
-1. 编辑后先 `topo_validate`。重新打开工程需 `confirm_close=true`，会丢弃旧窗口未保存的改动。仅允许单个客户端；克隆清理要求已知名称和当前拓扑设备 UUID 同时匹配。清理失败不继续。若窗口不显示工程名，须人工核对画布，随后使用 `ensp_start_devices(confirm_project=true)`。
-2. `device_push_config` 在无回显、进入视图失败、执行出错或保存未确认时不会返回整批成功。`applied=true,saved=false` 表示下发过但未确认保存；先检查实际状态，再按需单独保存。配置变化会清除上一轮验收，失败后可继续修改并重测。编辑磁盘拓扑会回到 `topology`，旧窗口不再有效。
-3. `device_exec` 仅用于单行 `display`、`dis` 或 `return`。`device_probe` 仅查状态不算通过；单目标 ping 限本拓扑终端、成功配置地址或计划 `checks` 中的地址。`expect` 支持 `interface/route/vlan/arp/config`，按脱敏后的回显做文字匹配。有结构化计划时用 `lab_verify` 完成整体验收，不能只靠一次 ping。上例人工确认后传 `manual_results={"核对终端画面":true}`。没有 Console 时跳过轮询，`allReady=false` 不代表已通过；未声明人工项时使用「终端连通性」。既无设备断言也无人工验收项的可管理工程需确认「实验要求已核验」。
-4. `lab_verify(snapshot=true)` 自动保存状态和图；另传 `confirm_capture=true` 才截屏。**截图像素及原始工程备份未自动脱敏**，必须先确认画面和工程不含敏感资料。文本脱敏仅为辅助，切勿使用生产凭据。任务日志按任务身份和编辑轮次隔离，接续保留同一任务历史；损坏的尾行可恢复，中间损坏会报错。
-5. 失败时修正配置并重测。若用户明确同意，可 `write_task_report(accept_incomplete=true)` 导出带未通过标注的报告，不会结束任务。通过后正常生成报告。地址优先采用有效实时读数，缺失时才参考最近成功的配置；失败命令只作为历史记录。
+按设备名精确比对，只比较显式声明的属性。省略 `links` 跳过连线比对，`links=[]` 表示预期没有连线。人工核对后向 `lab_verify` 提交 `manual_results={"核对终端画面":true}`，按实际结果填写布尔值。
 
-常见错误码：`PLAN_REQUIRED`、`PLAN_NOT_CONFIRMED`、`TASK_EXPIRED`、`TASK_BUSY`、`CONFIRMATION_REQUIRED`、`TOPO_ALREADY_EXISTS`、`INVALID_STAGE`、`INVALID_TOPOLOGY`、`WINDOW_NOT_READY`、`DEVICE_TIMEOUT`、`CONFIG_FAILED`、`RESULT_UNKNOWN`、`SAVE_FAILED`、`SAVE_UNCONFIRMED`、`VERIFY_FAILED`。遇到未知执行结果不要自动重放；先用 `task_status` 及只读检查核实。
+既未声明设备断言也未声明人工项时，按返回的 `manualRequired` 补充结果。纯终端实验默认为「终端连通性」，有 Console 的实验默认为「实验要求已核验」。纯终端启动会跳过 Console 轮询，此时 `allReady=false`，需要人工核验。
 
-## 设备启动
+</details>
 
-`ensp_start_devices` 不移动鼠标、不强制最大化窗口，也不主动切换前台。eNSP 可以被其他窗口遮挡，但请保持窗口未最小化，并先处理阻塞主窗口的弹窗。初次启动和自动重试都使用同一个 eNSP 窗口，不会回退到真实鼠标操作。
+## 常见问题
 
-默认保留 `start_x=-1`、`start_y=-1`，由服务选择启动方式：
-
-1. `startMethod="uia"`：通过系统自带的 Windows PowerShell 调用 UI Automation 的 `InvokePattern`，无需额外安装 Python 包。
-2. `startMethod="win32"`：没有可调用的控件时（如本机 eNSP 1.2.00.510 的自绘工具栏），后台读取 eNSP 自己绘制的工具栏，向主窗口发送非客户区消息。也可同时提供 `start_x`、`start_y`，或设置 `ENSP_START_XY=x,y`，用相对当前窗口外框左上角的坐标直接走此方式。
-
-如果 UIA 调用超时或结果不明确，服务会报错，不会再发一次启动消息。返回值和实验日志中的 `mouse=false` 表示没有操作真实鼠标，`uia` 记录 UIA 调用结果。是否启动成功以 `ready` 和 `allReady` 为准。
-
-- 命令行没有打开时，只读取本次启动之后新增的 VirtualBox 日志。日志中出现 `Raw-mode is unavailable` 说明是 Hyper-V 占用了虚拟化，对应界面上常见的错误代码 40
-- 交换机不使用 VirtualBox。命令行没有打开时，常见原因是 WinPcap 与 Npcap 两套抓包驱动同时存在
-- 路由器命令行一直停在加载、虚拟机仍在运行时，服务会关闭这台设备自己的克隆虚拟机并再次启动。第二次仍没有出现提示符时，结果会写入返回值和实验日志
-
-`AR_Base` 等模板虚拟机不会被关闭。
-
-## 任务报告
-
-`write_task_report` 在本次 `taskDir` 中只写一个 `<name>.report.html`。向用户发送返回的 `reportLink` 即可，无需另写 Markdown 或导出结构图。单独复制 HTML 就能在浏览器离线查看，样式、交互、图标及报告数据都在文件内，不连接 MCP，也没有审图操作。已交付且工程未变时，当前授权会话也可通过 `task_status` 找回链接。
-
-1. **报告总览**包含验收结果、待核对项、连通检查、问题、原始需求、方案及假设。选择带链接的检查可以直达设备记录。
-2. **标注视图**显示实际设备型号、端口、地址、网关、路由协议、VLAN、工程图注，以及来自草图的分区和方案标注。绿点表示物理和协议均为 UP，红点表示有 DOWN，灰点表示未知。点击链路核对两端和数据来源。可缩放、平移或切换至按原坐标绘制的 eNSP 视图。
-3. **点击设备**查看改动前后、配置命令及保存结果、当前配置与检查记录。蓝标是改动记录数，不表示成功次数。也可在设备清单按名称、IP、VLAN 或协议搜索。操作记录保留已移除设备的历史；改名不会把旧命令归给后来复用原名的设备。
-
-默认 `collect_live=true`，仅从当前绑定的工程回读。接口地址优先采用有效的接口摘要，其次采用运行配置，无法回读时才用成功命令。终端参数来自工程；方案标注不是实测值。普通拓扑编辑前的命令仅作为历史，不作为当前配置或验收证据。重置、回滚或外部替换工程后会重新开始记录。
-
-审阅用的只读草图、可继续编辑的工程、计划和日志仍保留在任务目录。只有显式请求的快照、截图或独立 SVG 才会额外导出；网页仅列出快照文件名，不嵌入原始截图。
+| 现象或错误码 | 处理方法 |
+| --- | --- |
+| 找不到 eNSP 或实验目录不对 | 检查 `command` 是否指向虚拟环境中的 `python.exe`，确认 `ENSP_HOME` 下有 `eNSP_Client.exe`，`ENSP_WORKSPACE` 与仓库互不包含。重载 MCP 后重新查询 `ensp_status`。 |
+| `REVIEW_UNAVAILABLE` / `REVIEW_EXPIRED` | 检查交互式桌面和默认浏览器。审阅页有效期 10 分钟，超时或未批准就关闭页面时，重新展示草图并申请审阅。 |
+| `PLAN_REQUIRED` / `PLAN_NOT_CONFIRMED` | 核对工程路径。缺计划时从 `plan_reference` 开始，已有计划时先用 `task_status` 确认当前版本和审阅状态。 |
+| `TASK_EXPIRED` / `TASK_BUSY` | ID 过期时省略旧 `task_id` 查询状态，服务重启后走接续流程。忙碌时等待占用任务或桌面的操作完成。 |
+| `CONFIRMATION_REQUIRED` / `INVALID_STAGE` | 查看 `allowedActions` 和 `requiresUserConfirmation`。确认需要用户同意的具体操作，按当前阶段继续。 |
+| `TOPO_ALREADY_EXISTS` / `INVALID_TOPOLOGY` | 用 `topo_inspect` 查看已有工程，根据 `topo_validate` 的错误修正拓扑，避免重复创建。 |
+| `WINDOW_NOT_READY` / `DEVICE_TIMEOUT` | 保留一个未最小化的 eNSP 主窗口，处理弹窗。查看 `failures` 和设备状态，核实上一步结果再决定是否重试。 |
+| eNSP 错误 40，或交换机无 Console | 查看本次启动新增的日志。`Raw-mode is unavailable` 指向 Hyper-V 虚拟化冲突。交换机请排查 WinPcap 与 Npcap 驱动冲突。 |
+| `CONFIG_FAILED` / `RESULT_UNKNOWN` | 先用 `device_exec` 核实已生效的命令，避免自动重放整批配置。 |
+| `SAVE_FAILED` / `SAVE_UNCONFIRMED` | `applied=true`、`saved=false` 表示已下发但未确认保存。检查实际状态后按需调用 `device_save_config`。 |
+| `VERIFY_FAILED` | 查看 `results` 和 `manualRequired`，修正失败项、补充人工结果后重新验收。 |
+| 报告导出提示日志损坏 | 日志按任务和编辑轮次隔离。末尾中断的记录可恢复，中间行损坏会阻止导出。保留原件，按错误中的行号核对备份。 |
 
 ## 开发
 
+在仓库目录中运行测试。
+
 ```powershell
-.\.venv\Scripts\python -B -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-测试使用自动清理的隔离目录，包含跨两个 MCP 进程的 STDIO 接续测试。设备、虚拟机和真实 UI 均为模拟，不替代真机验收。测试重点覆盖以下内容：参考图是否必须经用户确认、拓扑连线与接口编号是否正确、报告中的地址归属与结构图节点是否准确、探测结果判定是否可靠、命令回显翻页是否正常，以及能否根据 Hyper-V 日志识别错误代码 40。
+测试在自动清理的隔离目录中运行，覆盖跨进程 stdio 接续、人工审阅流程、接口编号、报告地址归属、丢包重试、命令翻页和启动诊断。设备、虚拟机和桌面操作使用模拟对象，实际兼容性需在目标 eNSP 环境中验证。
 
-## 许可证
+## 许可证与声明
 
-本项目采用 [MIT 许可证](LICENSE)。Copyright (c) 2026 BovidJang。
+Copyright © 2026 BovidJang。采用 [MIT 许可证](LICENSE)。
 
-## 声明
-
-ensp-labdesk 是社区工具，与华为及 eNSP 官方没有隶属或授权关系。华为、eNSP、VirtualBox 及相关产品名称归各自权利人所有。
-
-请从合法来源取得 eNSP、VirtualBox 和设备镜像，并遵守相应许可。
+ensp-labdesk 是社区工具，与华为及 eNSP 官方没有隶属或授权关系。相关产品名称归各自权利人所有。本仓库不提供 eNSP、VirtualBox 或设备镜像，请从合法来源获取并遵守相应许可。

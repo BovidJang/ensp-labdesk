@@ -2,98 +2,49 @@
 
 # ensp-labdesk
 
-Gives an agent the ability to complete a network lab in eNSP on its own.
+**Build an eNSP lab from a prompt or diagram, test connectivity and get an offline report.**
 
-Lab flow: reference diagram → topology and addresses → start devices → push configuration → verify → one interactive HTML report.
-
-[中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 ![eNSP](https://img.shields.io/badge/eNSP-1.2-red)
 ![MCP](https://img.shields.io/badge/MCP-stdio-black)
 
+[Quick start](#quick-start) · [First lab](#first-lab) · [Lab workflow](#lab-workflow) · [Reading a report](#reading-a-report) · [Tool reference](#tool-reference) · [Troubleshooting](#troubleshooting)
+
 </div>
 
----
+ensp-labdesk is a local MCP server for Windows. Give your agent a lab description or a screenshot of a network diagram. It drafts the topology for you to inspect in your browser. **You approve the devices, ports and addresses before the agent can create or change the project.**
 
-## Contents
+![Example report showing head office and branch networks on the left, with topology checks and two connectivity tests on the right](docs/images/report-overview.png)
 
-- [Lab flow](#lab-flow)
-- [Requirements](#requirements)
-- [Install](#install)
-- [Connect an agent](#connect-an-agent)
-- [Lab directory](#lab-directory)
-- [Tools](#tools)
-- [Device startup](#device-startup)
-- [Task report](#task-report)
-- [Development](#development)
-- [License](#license)
-- [Notice](#notice)
+*The screenshot uses the built-in Chinese interface and simulated data. In the offline report, select a device to see its configuration changes or a link to inspect both endpoints.*
 
-## Lab flow
+## Quick start
 
-```mermaid
-flowchart LR
-  A[Request] --> B[plan_reference]
-  B --> C[Share the preview page, plan and assumptions]
-  C --> R[plan_review]
-  R --> U{User approves in browser}
-  U -->|Revise| B
-  U -->|Approve| D[plan_confirm]
-  D --> E[Write topology and addresses]
-  E --> F[ensp_reload_topo]
-  F --> G[ensp_start_devices]
-  G --> H[device_push_config]
-  H --> I[lab_verify]
-  I --> J[write_task_report]
-  J --> K[Share reportLink]
-```
+### Requirements
 
-### Browser preview and review
+- Run the server on a Windows desktop with a default browser. The project requires Windows 8.1 or later and Python 3.10 or later. The install commands below use Git.
+- Install eNSP and locate `eNSP_Client.exe`. The version used for development and testing is **1.2.00.510**.
+- The two-router example, wireless devices and some firewalls require compatible VirtualBox and device images. Install these separately and check that you can start the devices in eNSP.
 
-1. Send the complete non-sensitive request, summary and assumptions to `plan_reference`. Prefer `mermaid=""` with `expected.devices` and `expected.links` (see below). Match the supplied image's device centres (`x`, `y`) and ports, or omit coordinates for automatic layout. Reuse the reviewed layout and ports when constructing the project. Simple Mermaid graphs are still supported.
-2. Share the full `previewMarkdown` (read-only page link, plan and assumptions), then call `plan_review` and stop. The default browser opens a temporary loopback page rendered from the same plan. Only the user can review and submit a decision there. Never click for the user or poll for approval. The standalone page at `previewHtml` cannot grant permission.
-3. Once the user replies, check `task_status` for `reviewStatus=approved`. Use `plan_confirm(accepted=true)` for a new plan. For recovery after a restart, first use `task_status(refresh_preview=true)` to regenerate the page from the saved plan, repeat presentation and review, then use `task_resume(accepted=true)` for an already confirmed project. Refresh does not change the plan, project or authorization. `task_status` is read-only by default.
-4. A decline, window closure, ten-minute expiry, revision or service restart requires fresh review. Ask for feedback before revising. Check the interactive desktop and default browser on `REVIEW_UNAVAILABLE`.
+### Install
 
-The fixed, self-contained template includes an annotated view, an eNSP-style device and port view, pan, zoom, inspection and printing. Red dots represent planned ports, not live status. Supply data for the actual request, not custom HTML. `drawing` is optional; for example, for the single R1–PC1 link below:
-
-```json
-{"title":"Office LAN", "notes":{"R1":"Gateway"},
- "zones":[{"name":"Office","members":["R1","PC1"],"subnet":"192.0.2.0/24"}],
- "linkLabels":[{"caption":"LAN","leftAddress":"192.0.2.1/24"}]}
-```
-
-When included, `linkLabels` must match `expected.links` in order and length. Use `{}` for an unlabelled cable. `leftAddress` and `rightAddress` refer to the declared endpoints, even if drawn in reverse. Captions, zones and notes are visual annotations, not configuration or acceptance criteria. Declare terminal settings in `expected.devices` and checks in `expected.checks` or `expected.manual`.
-
-## Requirements
-
-- Windows 8.1 or later (Python 3.10 no longer supports Windows 7)
-- Python 3.10 or newer
-- An installed copy of eNSP. The version used while developing and testing this MCP is **1.2.00.510**
-- Router, wireless, and some firewall images also need a VirtualBox release that matches that eNSP version. The program looks up `VBoxManage.exe` from `VBOX_MANAGE`, the VirtualBox registry, or `Program Files`
-
-eNSP, VirtualBox, and device images are not included with this repository.
-
-## Install
+Open PowerShell in the parent directory for the project. The examples use `D:\agent`.
 
 ```powershell
 git clone https://github.com/BovidJang/ensp-labdesk.git
-cd ensp-labdesk
+Set-Location ensp-labdesk
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-After installing, run `.\.venv\Scripts\python -B -m ensp_labdesk` to confirm the server loads.
+Set the agent's working directory to `D:\agent`. Keep the server in `ensp-labdesk` and labs in a sibling directory named `labs`. Neither directory may contain the other.
 
-Use an agent working directory such as `D:\agent`. Keep `D:\agent\ensp-labdesk` and `D:\agent\labs` separate: neither directory may contain the other.
+### Connect an agent
 
-## Connect an agent
-
-You can hand the MCP to the agent and let it configure itself, or configure it manually with the snippet below.
-
-Add this to the agent client's MCP configuration:
+For clients that use `mcpServers`, merge this entry into the existing configuration. Adjust `command`, `ENSP_HOME` and `ENSP_WORKSPACE` to match your machine. For other stdio clients, enter the same executable, arguments and environment variables in their server settings.
 
 ```json
 {
@@ -110,134 +61,273 @@ Add this to the agent client's MCP configuration:
 }
 ```
 
+Reload the MCP server in your client. Ask the agent to check the connection without starting a lab.
 
-| Variable | Role |
+> Call ensp_status and list_models. Tell me whether you found eNSP, where labs will be saved and whether AR2220 is available.
+
+Check that `installed=true`, `workspace` points to the intended `labs` directory and the model list includes `AR2220`. The client can be closed at this point, so `running=false` is fine.
+
+<details>
+<summary>Environment variables and manual startup check</summary>
+
+| Variable | Setting |
 | --- | --- |
-| `ENSP_HOME` | eNSP install directory. It should contain `eNSP_Client.exe` |
-| `ENSP_WORKSPACE` | Absolute lab root recommended. Defaults to `labs` under the launch directory, or next to the repository when launched from inside it |
-| `VBOX_MANAGE` | Optional. Full path to `VBoxManage.exe`. When unset, the registry is searched |
+| `ENSP_HOME` | Directory containing `eNSP_Client.exe`. Required to locate and run the simulator. |
+| `ENSP_WORKSPACE` | An absolute path is recommended. Defaults to `labs` under the launch directory, or beside the repository when launched from inside it. Launching in a directory named `labs` uses that directory directly. |
+| `VBOX_MANAGE` | Optional full path to `VBoxManage.exe`. The server also checks the VirtualBox registry entries and the default location under `Program Files`. |
+| `ENSP_START_XY` | Optional `x,y` coordinates of the Start button relative to the top-left of the outer window frame. Leave unset for automatic detection. |
 
-Reload the MCP server after saving. The server name is `ensp-labdesk`.
+Run `.\.venv\Scripts\python.exe -B -m ensp_labdesk` in the repository root to check that the server loads. A stdio server waits for client input and may appear idle. Press `Ctrl+C` to stop this manual process, then verify the connection in your client.
+
+</details>
+
+## First lab
+
+Copy this prompt into your agent.
+
+> Create an eNSP lab named two-routers. Connect two AR2220 routers, AR1 and AR2, using GE0/0/0 on both.
+> Assign 10.0.0.1/30 to AR1 and 10.0.0.2/30 to AR2.
+> Show me the draft, plan and assumptions, then open the review page and wait for my approval. Before reloading eNSP, remind me to save my work and ask permission to close the old window.
+> Ping AR2 from AR1 and AR1 from AR2. Compare the actual topology with the plan and give me an offline HTML report with both results.
+
+![Read-only preview of the example lab, with both GE0/0/0 interfaces, planned addresses and the two ping checks](docs/images/topology-preview.png)
+
+*This preview uses sample data. Red dots mark planned ports. The link in chat opens a read-only copy. Only the local review page opened by the agent accepts a decision.*
+
+1. **Check the draft.** Inspect both ports and addresses. To request changes, select **退回修改** and describe the changes in chat. To approve, tick **我已查看并核对本次拓扑草图**, select **确认并允许继续**, then tell the agent you approved.
+2. **Save your current work.** Reloading forcibly closes eNSP and discards unsaved changes. Save before agreeing to the reload. If the title bar omits the project name, also check the canvas.
+3. **Open the report.** Look for the static topology check, the comparison with the plan and both ping results. With the example paths, the file is `D:\agent\labs\two-routers\two-routers.report.html`. To share across computers, copy the HTML file. `reportLink` points to a local file.
+
+## Lab workflow
+
+```mermaid
+flowchart LR
+  A[Request] --> B[Draft] --> C{User review}
+  C -->|Revise| B
+  C -->|Approve| D[Build and validate] --> E[Start and configure] --> F[Verify and report]
+```
+
+### How the agent runs a lab
+
+1. **Draft the plan.** Call `plan_reference` with `<name>.topo`, the complete non-sensitive request, a summary and assumptions. This creates just the plan and read-only preview. Pass the returned `topo` as `topo_path` and `taskId` as `task_id` on subsequent calls.
+2. **Wait for review.** Share all of `previewMarkdown` in chat, call `plan_review` and stop until the user replies. Never click for the user, simulate approval or poll. Project creation, changes, device startup, configuration, verification and report generation must wait for approval.
+3. **Check the version.** After the user replies, call `task_status` and check `reviewStatus=approved`. Use `plan_confirm(accepted=true)` for a draft created in the current server session. On rejection ask what to change, then resubmit the revised draft for review.
+4. **Build the topology.** Use `topo_create` for a new project or edit the existing one. Reuse the reviewed coordinates and ports. Run `topo_validate` and compare against the plan with `topo_diff`. Disk edits invalidate the previous window binding and verification.
+5. **Start and configure devices.** With permission to close the old window, call `ensp_reload_topo(confirm_close=true)`. If `requiresProjectConfirmation=true`, ask the user to check the canvas before passing `confirm_project=true` to `ensp_start_devices`. Check console readiness before calling `device_push_config`.
+6. **Verify and deliver.** For a structured plan, run `lab_verify` and inspect `ok`, `errorCode` and `verification.passed` separately. Fix failures and retest. Once verified, call `write_task_report` and send the user its `reportLink`.
+
+**To resume a saved plan**, call `task_status(refresh_preview=true)` to retrieve it and rebuild the read-only page. Share the full preview, open the review page again, wait for the user and check `reviewStatus=approved` with `task_status`. After a server restart, use `task_resume(accepted=true)` once approved. Keep the new `taskId`, reload any existing project and verify again. Follow `allowedActions` and `recommendedAction`.
+
+## Capabilities and limits
+
+| Area | What the agent and server do | What you do |
+| --- | --- | --- |
+| Reference diagram | The agent interprets the request or screenshot. The server draws the draft, edits the project and checks ports and addresses. | Review inferred models, interfaces and subnets in the browser. |
+| Routers and switches | Start devices in the background without moving the mouse. Configure, save and read responses through the console. | Keep eNSP unminimized and dismiss blocking dialogs. |
+| Terminals and wireless | Set addresses, masks and gateways on PC, Server, Client and STA. A wireless STA cannot take a wired link. | Verify connectivity manually in labs without consoles. |
+| Cloud and Server | Add devices and set supported topology properties. | Bind Cloud to a physical adapter and configure Server DNS, HTTP and FTP services in eNSP. |
+
+Use `list_models` to check the available models, interface ranges and console support.
 
 ## Lab directory
 
-For a new task, pass `office.topo` to create `labs\office\office.topo`. `plan_reference` returns `taskDir` and the absolute `topo` path. Use that path on subsequent calls. Explicit subfolders and existing flat projects keep their original locations. `ensp_status` returns the lab root as `workspace`.
+For a new task, pass `two-routers.topo` to select `labs\two-routers\two-routers.topo`. Explicit subfolders and existing flat projects keep their locations. Use `workspace` from `ensp_status` for the lab root and the absolute `taskDir` and `topo` from `plan_reference` for the current task.
 
-**Keep every task artifact in `taskDir`**, including screenshots, cropped images, helper scripts, configurations, bridges, logs, temporary dependencies and caches. Use `labs\<name>\` for any image preprocessing before the first call. Never put task files in the MCP repository, `.tmp` or `.venv`, or install task dependencies in the MCP environment. Run helper commands from the task directory and use `python -B` to disable bytecode writes.
-
-The server validates each output path, including temporary topology files and sidecars. It rejects paths outside the lab root and file links that redirect writes. External shell commands do not pass through the MCP server; agents and workspace rules must enforce the same policy there.
-
-Each task directory contains the following files:
-
-
-| File | Contents |
+| File | Purpose |
 | --- | --- |
-| `<name>.topo` | eNSP project |
-| `<name>.preview.html` | Self-contained read-only topology preview |
-| `<name>.plan.json` | Reference diagram and the user's confirmation |
-| `<name>.journal.jsonl` | Start, configuration, command, and probe records |
-| `<name>.report.html` | Single offline deliverable: interactive topology, device changes and verification |
-| `ui-buttons.json` | Cached Start button position and window size for the window-message backend |
+| `<name>.preview.html` | Read-only offline draft with zoom, pan and print controls |
+| `<name>.plan.json` | Requirements, plan, assumptions and confirmation record. A restart requires fresh review |
+| `<name>.topo` | Editable eNSP project created after approval |
+| `<name>.journal.jsonl` | Topology edits, startup, configuration, commands and checks |
+| `<name>.report.html` | Offline delivery with embedded icons, styles, scripts and report data |
+| `ui-buttons.json` | Start button position and window size cached when needed for window messages |
 
-UI Automation needs no coordinates. The window-message backend reuses the cached position while the client size matches and measures it again when the size changes.
+**Keep every lab artifact inside its `taskDir`.** For image preprocessing before the first call, use `labs\<name>\`. This includes screenshots, crops, scripts, configurations, bridges, logs, temporary dependencies and caches. Run helpers from the task directory with `python -B`. Keep lab files out of the MCP repository, `.tmp` and `.venv`. Never install lab dependencies in the MCP environment. The server checks output paths and rejects writes outside the lab root or through redirecting file links. The agent must enforce the same rules for external commands.
 
-## Tools
+### Reading a report
 
+- **Overview** shows passed and pending checks, recent connectivity, problems and the original request. Follow a linked result to the device's checks.
+- **Map** switches between annotations and the original eNSP coordinates. Green pins mean both physical and protocol states are up, red indicates a down state and gray means unknown. Select a cable for both interfaces, addresses, VLANs and data sources.
+- **Devices** lets you search by name, IP, VLAN or protocol. Select a device for before and after values, commands, saves, current configuration and checks. Blue badges count change records, including unsuccessful attempts.
 
-| Tool | Role |
+Export defaults to `collect_live=true` for the bound project only. Interface addresses come from live summaries first, then running configuration, then successful commands. Terminal values come from the project. Treat planned labels and records from before a topology edit as historical context. The current authorized session can recover the report link through `task_status` while the delivered project remains unchanged.
+
+## Tool reference
+
+Expand a group for details on the 35 tools. Follow `allowedActions`, `mustStop` and `requiresUserConfirmation`. The tool signatures in your client list the full arguments.
+
+<details>
+<summary>Environment, review and recovery (10 tools)</summary>
+
+| Tool | Purpose |
 | --- | --- |
-| `plan_reference` | Render the requested topology page and return `taskId`, `previewHtml` and `previewMarkdown`. |
-| `plan_review` | Open or reuse the local browser review page for the current draft. |
-| `plan_confirm` | Commit local approval, or revoke authorization with `accepted=false`. |
-| `list_models` | List supported models, interface ranges (such as `GE0/0/1-24`), and whether each has a console |
-| `ensp_status` | Install path, process, windows, and consoles already open on `2000–2099` |
-| `topo_create` | Create an empty project |
-| `topo_add_devices` | Add devices. PC, Server, Client and STA support `ip`, `mask` and `gateway`. A mask may be `255.255.255.0` or `24`. Configure router and switch interfaces with `device_push_config`. |
-| `topo_connect` | Connect devices. An interface may be `GE0/0/0`, `GigabitEthernet0/0/0`, or `G0/0/0`; when omitted, a free interface is chosen. Serial and Ethernet ports cannot be linked to each other |
-| `topo_set_terminal` | Update terminal settings. For both creation and updates, PC, Server and Client support `dns1`. Only PC supports `dns2` and `dhcp`. |
-| `topo_inspect` | Read devices, console ports, free interfaces (as ranges), terminal address summaries, and links |
-| `ensp_reload_topo` | End the current eNSP process without saving the old canvas, then open the project. `confirm_close` must be `true` |
-| `ensp_start_devices` | Start devices without moving the mouse, wait for consoles, and handle failures and devices that stay loading |
-| `device_exec` | Run read-only commands only in the current confirmed task; the current `taskId` is required |
-| `device_push_config` | Enter system view and push commands one by one. Do not include `system-view` or `return` in the commands. On an error it stops and does not save |
-| `device_probe` | `ping` any address, or use `checks` to view `interface`, `route`, `vlan`, and `arp` |
-| `write_task_report` | Write one offline HTML page and return its absolute path `report` and shareable `reportLink`. Use `problems` to add notes. |
+| `ensp_status` | Show the lab root, client path, process, windows and open console ports in the 2000–2099 range. |
+| `list_models` | List device models, interface ranges and console support. |
+| `plan_reference` | Submit the plan and return `taskId`, `topo`, `taskDir`, `previewHtml` and `previewMarkdown`. |
+| `plan_review` | Open or reuse the temporary local review page for the current draft in the default browser. |
+| `plan_confirm` | Commit the user's approval of this revision. Pass `accepted=false` to revoke authorization. |
+| `task_status` | Read-only by default. `refresh_preview=true` rebuilds only the preview, preserving the plan, project and authorization. |
+| `task_resume` | After a restart and fresh review, issue a new task ID and discard the previous window binding and verification. |
+| `task_checkpoint` | Save the on-disk topology and labels with an optional `title`. Returns `checkpointId`. |
+| `task_rollback` | With user consent, pass `confirm=true` and `checkpoint_id` to back up the project and restore a checkpoint. |
+| `task_reset` | With user consent, pass `confirm=true` to back up the project and create a blank topology, retaining requirements and checkpoints. |
 
-`device_probe` treats a ping as reachable only when the packet loss is `0.00%` or `0.0%`.
+Checkpoints cover disk files only. Rollback and reset leave VM memory and running configurations alone. Reload the project afterward. Regular edits preserve history across device renames. Rollbacks, resets and external project replacements start a new history.
 
-### Additional tools (35 total)
+</details>
 
-| Tools | Behavior |
+<details>
+<summary>Topology creation, editing and validation (13 tools)</summary>
+
+| Tool | Purpose |
 | --- | --- |
-| `task_status`, `task_resume` | Inspect the plan or resume it with fresh approval as described above. |
-| `task_checkpoint`, `task_rollback`, `task_reset` | Save on-disk XML, restore a verified `checkpoint_id`, or create a blank project. Restore and reset require `confirm=true` and automatically back up the existing topology. They do not restore VM memory or live configuration. |
-| `topo_update_device`, `topo_disconnect`, `topo_remove_device` | Rename, move, update terminal properties, disconnect a unique link (use `left_port` / `right_port` for parallel links), or remove a node and its links with `confirm=true`. |
-| `topo_set_terminals` | Atomic batch of terminal patches. Omitted fields are preserved; an empty address clears it and `dhcp=false` disables DHCP. |
-| `topo_validate`, `topo_diff` | Validate graph, ports, addresses and gateways; compare named devices and optionally links with `expected`. Only simple Mermaid node/edge diagrams can be parsed without a structured reference. |
-| `topo_auto_layout`, `topo_add_label` | Layered layout or native `txttip` labels at `x,y` shown on the final map. Separate SVG export requires `export_svg=true`. |
-| `device_status_batch`, `device_save_config` | Query readiness for current project devices or retry a save without replaying configuration. Batch reads run on at most four consoles concurrently. |
-| `device_verify`, `lab_verify` | Verify a device or evaluate the declared topology, device assertions and manual evidence. |
-| `lab_snapshot`, `report_preview` | Save JSON/SVG evidence, optionally capture only the bound eNSP window, or preview a report without changing stage or writing files. |
+| `topo_create` | Create a blank project. If the project exists, continue editing it. |
+| `topo_add_devices` | Add devices with `name`, `model` and optional center coordinates `x` and `y`. |
+| `topo_connect` | Connect `left` and `right` with optional `leftPort` and `rightPort`. Use `GE0/0/0`, `GigabitEthernet0/0/0` or `G0/0/0`, or omit for a free port. Serial and Ethernet ports cannot connect to each other. |
+| `topo_set_terminal` | Update one terminal. Masks accept `24` or `255.255.255.0`. |
+| `topo_set_terminals` | Apply a `terminals` batch in one write after validating the entire batch. |
+| `topo_update_device` | Select by `name` and update `new_name`, coordinates or `terminal` while preserving device ID and links. |
+| `topo_disconnect` | Remove a uniquely matched link. Specify `left_port` and `right_port` to distinguish parallel links. |
+| `topo_remove_device` | After confirmation, pass `name` and `confirm=true` to remove the device and its links. |
+| `topo_inspect` | Read devices, console ports, free interface ranges, terminal settings and links from disk. |
+| `topo_validate` | Check devices, consoles, port use, links, addresses and gateways. |
+| `topo_diff` | Compare the project to supplied `expected` data, the saved structured plan or a simple Mermaid graph. |
+| `topo_auto_layout` | Arrange devices in layers, defaulting to `columns=4`. |
+| `topo_add_label` | Write a native `txttip` using `text`, `x` and `y`. A separate SVG requires `export_svg=true`. |
 
-Example `expected` for `plan_reference`:
+PC, Server, Client and STA support `ip`, `mask` and `gateway`. The first three also accept `dns1`. Only PC supports `dns2` and `dhcp`. Updates preserve omitted fields. An empty string clears an address and `dhcp=false` disables automatic addressing. Configure router and switch interfaces through `device_push_config`.
+
+</details>
+
+<details>
+<summary>Device startup, inspection and configuration (6 tools)</summary>
+
+| Tool | Purpose |
+| --- | --- |
+| `ensp_reload_topo` | With permission, force-close the existing client and open the project. Requires `confirm_close=true`. |
+| `ensp_start_devices` | Start in the background with a default wait of 120 seconds. Inspect `ready`, `allReady`, `failures` and `restarts`. |
+| `device_status_batch` | Query consoles in the current project, optionally limited to `targets`. Batch reads use at most four consoles at once and serialize work on each port. |
+| `device_exec` | In a confirmed, started project, select `target` by device name or console port. Each command must be a single-line `display`, `dis` or `return`. |
+| `device_push_config` | Enter system view, apply commands sequentially and save by default. Omit `system-view`, `return` and `save`. Stops on error. Earlier commands may still have taken effect. |
+| `device_save_config` | Save the current running configuration without replaying commands. |
+
+With `start_x=-1` and `start_y=-1`, Windows PowerShell first tries UI Automation's `InvokePattern`. When the custom toolbar has no invokable button, the server sends window messages directly to eNSP. It reuses or remeasures the position based on client size. Supply both coordinates or set `ENSP_START_XY` to select window messages. An uncertain UIA result or timeout stops the operation to avoid duplicate starts.
+
+`startMethod` is `uia` or `win32`. `mouse=false` means no mouse movement. Other windows can cover eNSP. Keep one eNSP client open and unminimized during startup. Clone cleanup requires a recognized name and matching project device UUID, and skips templates such as `AR_Base`. A router stuck loading may get one retry using its own clone.
+
+</details>
+
+<details>
+<summary>Probes, verification and delivery (6 tools)</summary>
+
+| Tool | Purpose |
+| --- | --- |
+| `device_probe` | Ping one lab IPv4 address or use `checks` to read `interface`, `route`, `vlan`, `arp` or `config`. |
+| `device_verify` | Check one device with `ping` or `expect`. Expected text is matched literally against redacted output. |
+| `lab_verify` | Combine static validation, plan comparison, planned and extra device checks and `manual_results`. |
+| `lab_snapshot` | Save JSON state and annotated SVG. With permission, pass `screenshot=true` and `confirm_capture=true` to capture only the bound window. |
+| `report_preview` | Return the HTML without writing a file or changing stage. Defaults to `collect_live=false`. |
+| `write_task_report` | Return the absolute `report` path and local `reportLink`. Add notes with `problems`. |
+
+- Ping targets must come from current terminals, successful interface configurations, or the approved plan's `expected.devices[].ip` or `expected.checks[].ping`. Partial loss triggers one retry. The final response must be valid and show zero loss, such as `0.00%`. A display-only probe cannot complete verification.
+- `lab_verify(snapshot=true)` also saves JSON and SVG. Add `confirm_capture=true` only after the user agrees to a screenshot. Reports index snapshot filenames. **Screenshots and raw project backups are unredacted.** Check the contents first. Text filtering has limits, so avoid production credentials.
+- Verify again after changing configuration. Only with explicit user consent may `accept_incomplete=true` export a report marked incomplete. The task stays open.
+
+</details>
+
+### Argument examples
+
+<details>
+<summary>Complete plan_reference arguments for the two-router lab</summary>
 
 ```json
-{"devices":[{"name":"R1","model":"AR2220"},{"name":"PC1","model":"PC","ip":"192.0.2.2","mask":24}],
- "links":[{"left":"R1","right":"PC1","leftPort":"GE0/0/0"}],
- "checks":[{"target":"R1","ping":"192.0.2.2","expect":{"interface":"192.0.2.1/24"}}],
- "manual":["Check terminal UI"]}
+{
+  "topo_path": "two-routers.topo",
+  "mermaid": "",
+  "task_requirements": "Create an eNSP lab named two-routers. Connect two AR2220 routers, AR1 and AR2, using GE0/0/0 on both. Assign 10.0.0.1/30 to AR1 and 10.0.0.2/30 to AR2. Show me the draft, plan and assumptions, then open the review page and wait for my approval. Before reloading eNSP, remind me to save my work and ask permission to close the old window. Ping AR2 from AR1 and AR1 from AR2. Compare the actual topology with the plan and give me an offline HTML report with both results.",
+  "summary": "Connect GE0/0/0 on AR1 (10.0.0.1/30) to GE0/0/0 on AR2 (10.0.0.2/30).",
+  "assumptions": [],
+  "expected": {
+    "devices": [
+      {"name": "AR1", "model": "AR2220", "x": 180, "y": 160},
+      {"name": "AR2", "model": "AR2220", "x": 600, "y": 160}
+    ],
+    "links": [
+      {"left": "AR1", "leftPort": "GE0/0/0", "right": "AR2", "rightPort": "GE0/0/0"}
+    ],
+    "checks": [
+      {"target": "AR1", "ping": "10.0.0.2"},
+      {"target": "AR2", "ping": "10.0.0.1"}
+    ]
+  },
+  "drawing": {
+    "title": "Two routers · Example",
+    "notes": {"AR1": "Head office", "AR2": "Branch"},
+    "zones": [{"name": "Transit", "members": ["AR1", "AR2"], "subnet": "10.0.0.0/30"}],
+    "linkLabels": [
+      {"caption": "Point to point", "leftAddress": "10.0.0.1/30", "rightAddress": "10.0.0.2/30"}
+    ]
+  }
+}
 ```
 
-- Task responses include `allowedActions`, `recommendedAction` and `requiresUserConfirmation`. Check `ok`, `errorCode` and `verification.passed` separately. `TASK_EXPIRED` requires reapproval; `TASK_BUSY` means another worker holds the task or desktop lock. Never blindly repeat an operation with unknown results.
-- Validate before reloading. `confirm_close=true` discards unsaved changes. Only a single eNSP client and recognized clone names with matching project UUIDs are eligible. If the project is not in the title, inspect the canvas and pass `confirm_project=true` when starting. File edits invalidate live state.
-- `device_exec` accepts only a single-line `display`, `dis` or `return` per command. Configuration changes invalidate verification. Correct mistakes and test again. Missing prompts and failed saves do not count as success. For `SAVE_FAILED` or `SAVE_UNCONFIRMED`, inspect the device and use `device_save_config` if appropriate.
-- `expect` matches literal text in redacted `interface`, `route`, `vlan`, `arp` or `config` output. Ping is restricted to declared lab endpoints. A display-only probe is not acceptance. With `expected`, use `lab_verify` and provide `manual_results` for all named manual checks. When no checks are declared, use the keys returned in `manualRequired`. Terminal-only projects skip console polling and require manual evidence.
-- `lab_verify(snapshot=true)` saves JSON/SVG automatically. Screenshots require `confirm_capture=true` and, for `lab_snapshot`, `screenshot=true`. Check the window first. **Raw topology backups and screen pixels are not redacted.** Text filtering is best effort; never use real secrets. Journals are task-scoped. A torn final record is recoverable; malformed interior lines block export.
-- `write_task_report` normally requires passed verification. With explicit user consent `accept_incomplete=true` exports a clearly marked incomplete report without closing the task. Live addresses take precedence over the latest successful configuration, never rejected commands. Tests use temporary folders, real stdio processes and simulated devices, not live eNSP or VirtualBox.
+- Adapt the arguments to the actual request. Prefer `mermaid=""` with `expected.devices` and `expected.links`. Use the reference image's device centers for `x` and `y` or omit them for automatic layout. If using simple Mermaid, supply the graph body without code fences and keep node IDs, edges and captions consistent with the structured data.
+- `drawing` controls annotations only. Keep `linkLabels` in the same order and length as `expected.links`. Use `{}` for an unlabeled link. `leftAddress` and `rightAddress` follow the declared endpoints. Configure the actual interfaces after building the graph and declare both ping directions in `checks`.
 
-## Device startup
+</details>
 
-`ensp_start_devices` does not move the mouse, maximize the window, or request foreground focus. Other windows may cover eNSP. Keep it unminimized and dismiss any blocking dialogs first. Retries target the same eNSP window and never fall back to desktop input.
+<details>
+<summary>Expected topology and manual verification for a router and PC</summary>
 
-Leave both `start_x` and `start_y` at `-1` for automatic selection:
+```json
+{
+  "devices": [
+    {"name": "R1", "model": "AR2220"},
+    {"name": "PC1", "model": "PC", "ip": "192.0.2.2", "mask": 24}
+  ],
+  "links": [{"left": "R1", "right": "PC1", "leftPort": "GE0/0/0"}],
+  "checks": [
+    {"target": "R1", "ping": "192.0.2.2", "expect": {"interface": "192.0.2.1/24"}}
+  ],
+  "manual": ["Check the terminal screen"]
+}
+```
 
-1. `startMethod="uia"`: Windows PowerShell calls UI Automation's `InvokePattern`. No additional Python packages are needed.
-2. `startMethod="win32"`: If the button is not exposed for invocation, as with the custom toolbar in the tested eNSP 1.2.00.510 installation, the server reads the toolbar from eNSP itself and sends non-client messages directly to its main window. Supplying both `start_x` and `start_y` or setting `ENSP_START_XY=x,y` selects this method directly. Coordinates are relative to the top-left of the current outer window frame.
+Device names must match exactly. Only specified properties are compared. Omit `links` to skip link comparison or use `links=[]` to require no links. After checking the screen, pass `manual_results={"Check the terminal screen":true}` to `lab_verify`, using the actual Boolean result.
 
-A timeout or uncertain UIA result stops the operation rather than sending a duplicate request. The result and journal include `mouse=false` and the UIA outcome (`uia`). Check `ready` and `allReady` for actual console readiness.
+If neither device assertions nor manual items are declared, supply results for the exact keys in `manualRequired`. The defaults are `终端连通性` for a terminal-only lab and `实验要求已核验` for a lab with consoles. Terminal-only startup skips console polling and returns `allReady=false`. Verify connectivity manually.
 
-- When a console does not open, only the VirtualBox log added after this start request is read. `Raw-mode is unavailable` caused by Hyper-V corresponds to the failure commonly shown in the UI as error code 40
-- Switches do not use VirtualBox. When a console does not open, a common cause is that the WinPcap and Npcap capture drivers are both present
-- When a router console stays on the loading screen and its virtual machine is still running, the server shuts down that device's own clone and requests another start. If there is still no prompt the second time, the result is written to the return value and the lab log
+</details>
 
-Template virtual machines such as `AR_Base` are not shut down.
+## Troubleshooting
 
-## Task report
-
-`write_task_report` writes just `<name>.report.html` inside `taskDir`. Share its `reportLink`; there is no separate Markdown report or diagram. The HTML includes the data, icons, styles and scripts. Open it offline without MCP or a review server. The current authorized session can retrieve the link from `task_status` while the delivered project is unchanged. `report_preview` returns HTML as text without writing a file or changing the stage.
-
-1. **Overview.** Inspect verification, pending checks, recent connectivity, problems, requirements, plan and assumptions. Linked results open the device's checks.
-2. **Map.** Inspect actual devices, interfaces, addresses, gateways, routing protocols, VLANs and project notes alongside planned zones and captions. Green pins mean physical and protocol status are both up, red indicates down, gray means unknown. Select a cable for both endpoints and their data sources. Zoom, pan or switch to the original eNSP coordinates.
-3. **Devices.** Select a device to see before/after edits, commands, save results, configuration and checks. Blue badges count change records, not successful commands. Search by name, IP, VLAN or protocol. History retains removed devices and follows renames without transferring old commands to reused names.
-
-Export defaults to `collect_live=true` for the bound project only. Interface summaries take precedence over running configuration, then successful commands. Terminal settings come from the project. Planned annotations and records predating topology edits are not current observations. Resets, rollbacks and external replacements start a new history.
-
-The review preview, editable project, plan and journal remain in the task directory. Snapshots, screenshots and separate SVG exports are optional. The page indexes snapshot filenames without embedding raw screenshots.
+| Symptom or error | What to do |
+| --- | --- |
+| eNSP missing or wrong lab directory | Check that `command` points at the virtual environment's `python.exe`, `ENSP_HOME` contains `eNSP_Client.exe` and the workspace and repository are separate. Reload MCP and call `ensp_status`. |
+| `REVIEW_UNAVAILABLE` / `REVIEW_EXPIRED` | Check the interactive desktop and default browser. The review page lasts ten minutes. After expiry or closing it without approval, share the preview again and request a new review. |
+| `PLAN_REQUIRED` / `PLAN_NOT_CONFIRMED` | Check the path. Start with `plan_reference` if the plan is missing. Otherwise use `task_status` to check the revision and review state. |
+| `TASK_EXPIRED` / `TASK_BUSY` | For an expired ID, query status without the stale `task_id` and follow the restart procedure if needed. For a busy task or desktop, wait for the other operation to finish. |
+| `CONFIRMATION_REQUIRED` / `INVALID_STAGE` | Check `allowedActions` and `requiresUserConfirmation`. Identify the operation that needs consent and follow the current stage. |
+| `TOPO_ALREADY_EXISTS` / `INVALID_TOPOLOGY` | Inspect the existing project with `topo_inspect` and fix errors from `topo_validate`. Avoid creating it again. |
+| `WINDOW_NOT_READY` / `DEVICE_TIMEOUT` | Keep one unminimized eNSP main window and dismiss dialogs. Inspect `failures` and device status before deciding whether to retry. |
+| eNSP error 40 or missing switch console | Check log entries added since startup. `Raw-mode is unavailable` points to a Hyper-V conflict. For switches, check for conflicting WinPcap and Npcap drivers. |
+| `CONFIG_FAILED` / `RESULT_UNKNOWN` | Use `device_exec` to check which commands took effect. Avoid replaying the batch automatically. |
+| `SAVE_FAILED` / `SAVE_UNCONFIRMED` | `applied=true` with `saved=false` means changes were sent and saving is unconfirmed. Inspect the device and use `device_save_config` if appropriate. |
+| `VERIFY_FAILED` | Read `results` and `manualRequired`, correct failed checks, provide missing manual results and run verification again. |
+| Report export flags a damaged journal | The journal separates tasks and editing sessions. A torn final record is recoverable. A malformed interior line blocks export. Preserve the original and compare the indicated line with a backup. |
 
 ## Development
 
+Run the tests from the repository directory.
+
 ```powershell
-.\.venv\Scripts\python -B -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-The tests cover whether the reference diagram requires user confirmation, whether topology links and interface numbering are correct, whether addresses and diagram nodes are accurate, whether probe results are judged correctly, whether console output pages through correctly, and whether error code 40 is recognized from a Hyper-V log.
+The suite uses automatically cleaned temporary directories. It covers stdio recovery across processes, review gates, interface numbering, address attribution in reports, packet loss retries, console pagination and startup diagnostics. Devices, VMs and desktop interactions are simulated. Check compatibility on your target eNSP installation.
 
-## License
+## License and notice
 
-Copyright (c) 2026 BovidJang. Released under the [MIT License](LICENSE).
+Copyright © 2026 BovidJang. Released under the [MIT License](LICENSE).
 
-## Notice
-
-ensp-labdesk is a community tool. It is not affiliated with or authorized by Huawei or the official eNSP product. Huawei, eNSP, VirtualBox, and related product names belong to their respective owners.
-
-Obtain eNSP, VirtualBox, and device images from a legitimate source and follow their licenses.
+ensp-labdesk is an independent community project with no affiliation with or authorization from Huawei or the official eNSP product. Product names belong to their respective owners. Obtain eNSP, VirtualBox and device images separately from lawful sources and follow their licenses.
