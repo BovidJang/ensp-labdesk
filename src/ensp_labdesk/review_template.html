@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>eNSP · 拓扑草图</title>
+<style>
+:root{color-scheme:light;--ink:#182d40;--sub:#617588;--line:#dce4ec;--blue:#116ab0;--pale:#eaf4fe;--paper:#fff;--mono:Consolas,'SFMono-Regular',monospace;font:14px/1.55 'Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box} body,h1,h2,h3,p,ul{margin:0}body{background:#f3f6f9;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}button,input{font:inherit}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:var(--paper);min-height:34px;padding:6px 12px;border-radius:6px;white-space:nowrap;transition:background .12s}button:hover{background:#f1f6fa;color:var(--blue)}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #7bbdff;outline-offset:1px}button:disabled{opacity:.45;cursor:default}button svg,.glyph{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}button[hidden],[hidden]{display:none!important}.primary{color:#fff;background:var(--blue);border-color:var(--blue)}.primary:hover{background:#08558f;color:white}.plain{border:0;background:transparent;padding:5px 8px}.muted{color:var(--sub)}.spacer{flex:1} .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header,.tools,footer,.statusbar{display:flex;align-items:center;background:#fff;gap:12px;flex:none}header{height:58px;padding:0 20px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:9px;font:650 18px/1 'Segoe UI',sans-serif;letter-spacing:-.5px;white-space:nowrap}.mark{width:33px;height:33px}.brand span{color:var(--blue)}.separator{width:1px;height:22px;background:var(--line);margin:0 5px}h1{font-size:16px;letter-spacing:.01em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:600}.mode{display:inline-flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap;background:#f1f5f9;border-radius:5px;color:#476073;padding:4px 9px}.mode::before{content:'';width:7px;height:7px;border-radius:50%;background:#8198aa}.mode.live{background:#fff5db;color:#8b5b0b}.mode.live::before{background:#d28b14}.mode.done{color:#0b704f;background:#e7f7ef}.mode.done::before{background:#249567}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(305px,24vw,390px);min-height:0;flex:1}main.wide{grid-template-columns:1fr}main.wide aside{display:none}.work{display:flex;flex-direction:column;min-width:0;min-height:0}.tools{height:50px;border-bottom:1px solid var(--line);padding:0 18px;gap:10px;font-size:13px}
+.views{display:flex;gap:2px;padding:3px;background:#eef3f8;border-radius:7px}
+.views button{border:0;min-height:27px;padding:3px 11px;background:transparent;color:#52687c;font-size:13px;border-radius:5px}
+.views button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #193d5b24;color:#0b609e;font-weight:600}
+.views button:hover{color:#084c7f}
+.tools .counts{color:var(--sub);font-size:12px;white-space:nowrap}.toggles{display:flex;gap:14px;align-items:center}.toggles label,.approval{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}.tools .plain{border:1px solid transparent}.tools .plain:hover{border-color:var(--line)}.canvas{position:relative;overflow:hidden;flex:1;min-height:0;background:#fff}.canvas svg#map{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab}.canvas svg#map.dragging{cursor:grabbing}.zoom{display:flex;align-items:center;padding:3px;gap:1px;position:absolute;left:18px;bottom:16px;background:#fff;border:1px solid #d4e0ea;box-shadow:0 3px 12px #2b4e7112;border-radius:9px}.zoom button{min-height:31px;width:34px;padding:0;border:none}.zoom #scale{font-size:13px;width:54px;color:#30485d}.zoom .separator{margin:0 2px;height:18px}.statusbar{min-height:32px;padding:5px 18px;border-top:1px solid var(--line);font-size:12px;gap:8px;color:var(--sub)}.portdot{display:inline-block;width:8px;height:8px;border-radius:100%;background:#ff473a;box-shadow:0 0 0 1px #d2382b inset}.statusbar .filename{font-family:var(--mono);max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+aside{min-height:0;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--line)}nav{display:flex;justify-content:space-evenly;min-height:50px;flex:none;gap:3px;border-bottom:1px solid var(--line);padding:0 10px}nav button{font-weight:500;color:var(--sub);background:transparent;border:0;border-radius:0;position:relative;font-size:14px}nav button[aria-pressed=true]{color:var(--blue);font-weight:650}nav button[aria-pressed=true]::after{content:'';height:3px;background:var(--blue);position:absolute;bottom:-1px;left:8px;right:8px;border-radius:3px 3px 0 0}#inspector{flex:1;overflow:auto;scrollbar-width:thin;padding:2px 21px 24px;overflow-wrap:anywhere}section{padding:18px 0;border-bottom:1px solid #e8eef3}section:last-child{border:0}h2{font-size:14px;display:flex;align-items:center;gap:8px;font-weight:650;margin-bottom:10px}h2 svg{color:var(--blue)}p,li{color:#40566a;font-size:13px;line-height:1.8;white-space:pre-wrap}ul{padding-left:18px}li+li{margin-top:5px}li::marker{color:#88a2b7}.item{width:100%;white-space:normal;text-align:left;justify-content:flex-start;border:0;border-bottom:1px solid #e9eef3;border-radius:0;padding:12px 3px;gap:11px}.item.active{background:var(--pale)}.item svg.icon{width:46px;height:40px;stroke:none;fill:initial}.item strong{display:block;font-size:14px}.item small{display:block;font-size:12px;color:var(--sub);line-height:1.6;overflow-wrap:anywhere}.item .text{flex:1;min-width:0}.item .chevron{margin-left:auto;color:#91a7ba}.item.link .text{line-height:1.8}.zone-row{display:flex;align-items:center;gap:10px;margin-top:12px}.swatch{width:10px;height:30px;border:1px solid;border-radius:3px}.zone-row strong{font-size:13px;font-weight:600}.zone-row small{display:block;color:var(--sub);font:13px/1.5 var(--mono)}details{font-size:13px;margin-top:15px}summary{cursor:pointer;color:var(--sub)}pre{white-space:pre-wrap;font:12px/1.65 var(--mono);background:#f6f8fc;border-radius:6px;padding:10px}.back{margin-top:12px;color:var(--blue);font-size:13px}.detailname{font-size:18px}.data{display:grid;grid-template-columns:70px 1fr;gap:9px;font-size:13px}.data span{color:var(--sub)}.data b{font-weight:500}.data .num{font-size:14px}.hint{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+footer{min-height:66px;justify-content:flex-end;padding:12px 22px;border-top:1px solid var(--line)}footer .approval{margin-right:auto}footer button{height:39px;padding:0 18px;font-weight:600}#message{color:#344f64;font-size:14px;margin-right:auto}#fault{position:absolute;inset:20px;padding:25px;border:1px solid #eca887;background:#fff8ef;color:#953f1b}
+#map text{font-family:'Microsoft YaHei UI','PingFang SC',sans-serif;pointer-events:none;fill:#152d41}#map .label{paint-order:stroke;stroke:#fff;stroke-width:3.6px;stroke-linejoin:round;font-size:15px;font-weight:500;fill:#101820}
+#map .addr{font:14px var(--mono);fill:#235c88}
+#map .port{font:14px Arial,sans-serif;fill:#111}
+#map .caption{font-size:13px;font-weight:600;fill:#205d95}
+#map.native .zones,#map.native .note,#map.native .caption,#map.native .addr{display:none}
+#map .note{font-size:13px;fill:#476579;font-weight:400}#map .node,#map .cable{cursor:pointer;outline:0}#map .halo{fill:none;stroke:transparent;stroke-width:2}#map .node:hover .halo,#map .node:focus-visible .halo,#map .node.selected .halo{fill:#1282cc13;stroke:#2483c5;stroke-dasharray:4 3}#map .wire{fill:none;stroke:#121212;stroke-width:2;stroke-linecap:round}#map .cable.selected .wire,#map .cable:hover .wire,#map .cable:focus-visible .wire{stroke:#0874bb;stroke-width:3.8}#map .pin{fill:#ff473a;stroke:#d2382b;stroke-width:.65}#map .dim{opacity:.22}#map .dim:hover{opacity:.86}#map.no-ports .port,#map.no-address .addr,#map.no-zones .zones{display:none}#map .zone-title{font-size:15px;font-weight:650}#map .subnet{font:14px var(--mono)}
+@media(max-width:970px){.tools .counts,.hint,.brand .wordmark{display:none}.tools{padding:0 10px}.tools .separator{margin:0}.toggles{gap:9px}header{padding:0 13px;gap:8px}.statusbar{padding:5px 12px}footer{padding:10px;gap:8px}.approval{font-size:13px}}
+@media(max-width:760px){body{overflow:auto;height:auto;min-height:100dvh}header{height:54px}.print-label,.brand+.separator{display:none}header #print{padding:7px}h1{font-size:14px}main,main.wide{display:flex;flex-direction:column}.work{height:65dvh;min-height:440px}.tools{height:44px;font-size:12px;gap:6px}.views button{font-size:12px;padding:2px 7px}.tools .separator{display:none}.toggles{gap:9px}.tools .plain{padding:3px}aside{border-left:0;border-top:1px solid var(--line)}#inspector{overflow:visible}footer{position:sticky;bottom:0;flex-wrap:wrap}footer .approval{width:100%}footer button{height:34px;flex:1}.zoom{bottom:10px;left:10px}.statusbar{font-size:11px}.statusbar .filename{max-width:28%}}
+@media(max-width:410px){.tools{padding:0 6px;gap:3px}.views button{padding:2px 4px}.toggles,.toggles label{gap:4px}.tools .plain{padding:2px}.toggles input{width:13px;height:13px}.work{min-height:370px}.brand{display:none}.statusbar{padding:5px 8px}}
+@media print{body{display:block;overflow:visible;height:auto}header{padding:0}main,main.wide{display:block}.tools,.zoom,.hint,.statusbar,.mode,footer,nav,#print,details,.back{display:none!important}.canvas{height:65vh;display:block;flex:none;background:#fff}main.wide aside,aside{display:block;border:none}#inspector{padding:0;overflow:visible}section{break-inside:avoid}#map .dim{opacity:1}#map .halo{display:none}}
+
+/* The diagram stays in the foreground; detailed evidence lives in the inspector. */
+#map .node .label,#map .cable .label{pointer-events:visiblePainted}
+#map .node .halo{pointer-events:all}
+.final #map .pin,.legend-dot{fill:#8394a6;stroke:white;stroke-width:1.2px;background:#8394a6}
+.final #map .pin.up,.legend-dot.up{fill:#0b996a;background:#0b996a}
+.final #map .pin.down,.legend-dot.down{fill:#cf4942;background:#cf4942}
+#legend{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend-dot{width:9px;height:9px;border-radius:50%}
+#map .badge circle{fill:#136bab;stroke:#fff;stroke-width:1.5px}
+#map .badge text{fill:white;font:600 11px Arial,sans-serif}
+#map .tips text{font:14px var(--mono);fill:#624614}
+#map.native .badge,#map.native .tips{display:none}
+.final nav button{padding:5px 9px;font-size:13px}
+.final .statusbar .filename{max-width:26%}
+.final .detailname{margin:0 0 9px}
+.final .data{grid-template-columns:76px minmax(0,1fr);gap:5px}
+.final section{padding:15px 0}
+.final .caption-small{font-size:12px;color:var(--sub);line-height:1.6}
+.final .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0 12px}
+.final .metric{border-radius:6px;background:#f1f6fc;color:#42607c;font-size:12px;padding:9px 4px;text-align:center}
+.final .metric b{display:block;font:600 21px/1.4 'Segoe UI',sans-serif;color:#185c95;font-variant-numeric:tabular-nums}
+.final .result{display:flex;align-items:baseline;gap:8px;justify-content:space-between;font-size:13px;padding:5px 0}
+.final .result>:first-child{min-width:0;white-space:pre-wrap}
+.final .tag{flex:none;font-size:11px;border-radius:4px;color:#516578;background:#edf2f7;padding:2px 6px}
+.final .good{color:#08714e;background:#e2f6ee}.final .bad{color:#a32e23;background:#ffece8}.final .pending{color:#89551b;background:#fff4dc}
+.final .detail-tabs{display:flex;gap:4px;background:#eff4f9;padding:4px;border-radius:8px}
+.final .detail-tabs button{flex:1;border:0;background:transparent;font-size:13px;min-height:30px;padding:4px 3px}
+.final .detail-tabs button[aria-pressed=true]{background:white;color:#1164a1;box-shadow:0 1px 3px #17345120;font-weight:600}
+.final .event{margin:12px 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px}
+.final .event summary{color:#223e58;font-weight:600;line-height:1.7}
+.final .event time{display:block;color:var(--sub);font-size:11px;font-weight:400}
+.final .event .cmd{font:13px/1.5 var(--mono);white-space:pre-wrap}
+.final .event .result+.result{border-top:1px solid #f0f3f6}
+.final .event .before{color:#9a4e41;text-decoration:line-through}.final .event .after{color:#0d7052}
+.final .diff{margin-top:6px;line-height:1.6}.final .diff strong{font-weight:500;color:var(--sub)}
+.final h3{font-size:13px;margin:15px 0 6px}
+.final .jump{border:0;border-radius:0;color:var(--blue);padding:0;text-align:left;white-space:normal;min-height:0}
+.final .jump:hover{text-decoration:underline;background:transparent}
+.final .search{width:100%;margin:13px 0 5px;border:1px solid #cddbe7;border-radius:6px;padding:8px 10px;font-size:13px;color:var(--ink)}
+.final #map .port-down{font:600 12px var(--mono);fill:#ab322d}
+.final #map.native .port-down,.final #map.no-ports .port-down,.final #map.no-ports .cable .note{display:none}
+.final #map .leader{stroke:#8598ac;stroke-width:1;stroke-dasharray:3 3;fill:none}
+.final #map.no-ports .leader,.final #map.native .leader{display:none}
+.final pre{overflow-wrap:anywhere;word-break:break-word;margin:8px 0 0}
+.final .alert{background:#fff6ea;color:#874619;padding:10px;border-radius:6px;font-size:13px}
+@media(min-width:761px){.final main:not(.wide){grid-template-columns:minmax(0,1fr) clamp(320px,26vw,450px)}}
+@media(max-width:1130px){.final .hint{display:none}}
+@media(max-width:560px){.final .statusbar .filename{display:none}.final .statusbar{gap:2px}.final #legend{gap:4px}}
+@media(max-width:880px){.final .tools{gap:4px;padding:0 6px}.final .views button{padding:3px 6px}.final .toggles{gap:6px}}
+@media(max-width:365px){.final nav{padding:0}.final nav button{padding:4px}.final .views button{padding:2px 3px}.final .tools .spacer{display:none}.final #legend{font-size:10px}}
+@media print{.final .event{break-inside:avoid}.final details[open]{display:block!important}.final #mode{display:inline-flex!important}.final .jump{color:inherit}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="body"><stop stop-color="#72b5f0"/><stop offset=".22" stop-color="#4987d2"/><stop offset=".5" stop-color="#599bdf"/><stop offset=".82" stop-color="#427ecc"/><stop offset="1" stop-color="#79baf2"/></linearGradient>
+  <linearGradient id="top" x2="0" y2="1"><stop stop-color="#b0cced"/><stop offset="1" stop-color="#91b6e7"/></linearGradient>
+  <linearGradient id="face" x2="0" y2="1"><stop stop-color="#c6def8"/><stop offset=".4" stop-color="#91b8ee"/><stop offset="1" stop-color="#6a9ddd"/></linearGradient>
+  <linearGradient id="steel" x2=".2" y2="1"><stop stop-color="#f8fcff"/><stop offset="1" stop-color="#a6bbcb"/></linearGradient>
+  <linearGradient id="monitor" x2=".8" y2="1"><stop stop-color="#d5f3ff"/><stop offset=".5" stop-color="#5bb1dc"/><stop offset="1" stop-color="#16679c"/></linearGradient>
+  <linearGradient id="wall" x2=".2" y2="1"><stop stop-color="#fd996e"/><stop offset="1" stop-color="#b73631"/></linearGradient>
+  <path id="router-arrow" d="M-12 -2H3v-4l10 6L3 6V2h-15Z" fill="#fff"/>
+  <symbol id="router" viewBox="0 0 80 64">
+    <path d="M10 17v28a30 13 0 0 0 60 0V17Z" fill="url(#body)" stroke="#447ec0"/>
+    <ellipse cx="40" cy="17" rx="30" ry="13" fill="url(#top)" stroke="#799fcd"/>
+    <g transform="translate(40 17) scale(1 .46) rotate(37)">
+      <use href="#router-arrow" transform="translate(-13 0)"/><use href="#router-arrow" transform="rotate(180) translate(-13 0)"/>
+      <use href="#router-arrow" transform="rotate(90) translate(12 0)"/><use href="#router-arrow" transform="rotate(270) translate(12 0)"/>
+    </g>
+    <path d="M33 52V35h9a5 5 0 0 1 0 10h-9m8 0 7 7" stroke="white" stroke-width="2.7" fill="none"/>
+  </symbol>
+  <g id="chassis" stroke-linejoin="round">
+    <path d="M12 10 24 5l44 7-11 6Z" fill="#75a3dd" stroke="#5e95cc"/>
+    <path d="M57 18 68 12v39l-11 7Z" fill="#2b69ac" stroke="#24629f"/>
+    <path d="M12 10 57 18v40l-45-8Z" fill="url(#face)" stroke="#5589c3"/>
+    <path d="m13 12 43 7" fill="none" stroke="#deefff"/>
+  </g>
+  <symbol id="switch" viewBox="0 0 80 64">
+    <use href="#chassis"/>
+    <g transform="matrix(1 .17 0 1 34 34)" fill="white">
+      <path id="cross" d="M-17-9h5c9 0 11 16 19 16h2V2l9 7-9 7v-5H7C-4 11-5-5-12-5h-5Z"/>
+      <use href="#cross" transform="scale(-1 1)"/>
+    </g>
+  </symbol>
+  <symbol id="ac" viewBox="0 0 80 64">
+    <use href="#chassis"/><g transform="matrix(1 .17 0 1 34 34)" fill="none" stroke="white" stroke-width="3" stroke-linecap="round">
+      <path d="M-15-5Q0-19 15-5M-10 1Q0-8 10 1M-5 7Q0 2 5 7"/><circle cy="12" r="1"/>
+    </g>
+  </symbol>
+  <symbol id="pc" viewBox="0 0 80 64">
+    <g stroke="#5584b4" stroke-linejoin="round">
+      <path d="m50 12 13-3 10 5v37l-13 5-10-4Z" fill="#8fbde6"/>
+      <path d="M60 18 73 14v37l-13 5Z" fill="#d9e9f8"/><path d="m62 23 9-3m-9 8 9-3m-9 21 9-3m-9 0 9-3"/>
+      <path d="m15 52 21-7 20 7-20 8Z" fill="#6291c0"/>
+      <path d="m46 4 12 7v41L39 58 7 45Z" fill="#5987bb"/>
+      <path d="m16 12 30-8-7 45-33-6Z" fill="#a4c8eb"/>
+      <path d="m19 16 23-6-6 32-25-3Z" fill="#e4f1ff"/><path d="m8 43 30 5-2 5L7 46Z" fill="#84b5df"/>
+    </g>
+    <path d="m20 17 20-5-25 22Z" fill="white" opacity=".66"/><circle cx="65" cy="34" r="1.7" fill="#4790cb"/>
+  </symbol>
+  <symbol id="client" viewBox="0 0 80 64">
+    <path d="m12 12 42-5 14 6v41l-14 3-42-5Z" fill="#5286c1" stroke="#38669f"/>
+    <path d="M12 12h44v43l-44-3Z" fill="#effaff" stroke="#6598ce"/>
+    <path d="M14 14h40v6H14Z" fill="#a2c5ef"/><path d="M17 17h2m2 0h2m2 0h2" stroke="#3b74b6" stroke-width="2"/>
+    <path d="m29 24 15 13-8 1 4 7-4 2-4-8-6 5Z" fill="#4382c8"/>
+  </symbol>
+  <symbol id="server" viewBox="0 0 80 64">
+    <path d="m17 8 10-5 40 7-10 6Z" fill="#629ad4"/><path d="M57 16 67 10v43l-10 7Z" fill="#2c69ab"/>
+    <path d="M17 8 57 16v44l-40-9Z" fill="#75a7de" stroke="#4c86c0"/>
+    <g transform="matrix(1 .2 0 1 20 12)"><path d="M0 2h33v11H0Z" fill="#548dc8"/><path d="M4 5h18m-18 4h12" stroke="white" stroke-width="2"/>
+      <circle cx="29" cy="7" r="2" fill="#cdffed"/><path d="M3 18v17m7-17v17m7-17v17m7-17v17m7-17v17" stroke="#4984c2" stroke-width="3"/>
+    </g>
+  </symbol>
+  <symbol id="laptop" viewBox="0 0 80 64"><path fill="url(#steel)" stroke="#476680" stroke-width="1.6" d="M13 9h54v34l9 11-3 3H7l-3-3 9-11Z"/><path fill="url(#monitor)" stroke="#3c607b" d="M17 13h46v26H17Z"/><path d="M13 43h54M5 54h70" stroke="#476680"/><path d="M17 47h46m-49 3h52" stroke="#618099" stroke-width="2" stroke-dasharray="3 1"/></symbol>
+  <symbol id="firewall" viewBox="0 0 80 64"><path d="M8 16l13-8h52L61 16v41H8Z" fill="#ffbf9c" stroke="#ae3d2e"/><path d="M61 16l12-8v40L61 57Z" fill="#9e3329"/><path d="M8 16h53v41H8Z" fill="url(#wall)" stroke="#963c31"/><path d="M8 26h53M8 36h53M8 46h53M24 16v10m20-10v10M34 26v10m-10 0v10m20-10v10M34 46v11" stroke="#fff2db" stroke-width="1.6"/></symbol>
+  <symbol id="cloud" viewBox="0 0 80 64"><path d="M16 50C0 50 0 27 14 26Q15 13 29 15C39-2 62 9 61 24C81 22 83 51 63 51Z" stroke="#407eaa" stroke-width="2" fill="url(#steel)"/><path d="M19 36h39m-33-6-7 6 7 6m27-12 7 6-7 6" stroke="#327bb0" stroke-width="2.5" fill="none"/></symbol>
+  <symbol id="ap" viewBox="0 0 80 64"><ellipse cx="40" cy="43" rx="28" ry="13" fill="#477d9d"/><ellipse cx="40" cy="39" rx="28" ry="13" fill="url(#steel)" stroke="#4f7891"/><path d="M23 16q17-15 34 0M29 22q11-10 22 0m-16 6q5-5 10 0" fill="none" stroke="#137bb2" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="37" r="3" fill="#2188bc"/></symbol>
+  <symbol id="device" viewBox="0 0 80 64"><rect x="12" y="10" width="56" height="42" rx="6" fill="url(#body)" stroke="#2c5471"/><path d="M24 32h32m-16-13v26M24 26v12m32-12v12M34 19h12m-12 26h12" stroke="#edf9ff" stroke-width="3"/></symbol>
+</defs>
+</svg>
+<header>
+  <div class="brand"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#1069ad"/><path d="M18 12V19H9V24M18 19H27V24" stroke="white" fill="none" stroke-width="2"/><g fill="white"><rect x="13" y="6" width="10" height="7" rx="1.7"/><rect x="5" y="23" width="8" height="7" rx="1.7"/><rect x="23" y="23" width="8" height="7" rx="1.7"/></g></svg><div class="wordmark">eNSP <span>Labdesk</span></div></div>
+  <div class="separator"></div><h1 id="title"></h1><div class="spacer"></div><span id="mode" class="mode">只读预览</span>
+  <button id="print" title="打印或另存为 PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11.5h1"/></svg><span class="print-label">打印</span></button>
+</header>
+<main id="workspace">
+  <div class="work">
+    <div class="tools">
+      <div class="views" role="group" aria-label="拓扑视图">
+        <button id="annotated" aria-pressed="true" title="显示方案标注和网络分区">标注视图</button>
+        <button id="native" aria-pressed="false" title="隐藏说明、地址和区域，仅保留设备、连线与接口">eNSP 视图</button>
+      </div>
+      <span class="counts" id="counts"></span><div class="spacer"></div>
+      <div class="toggles"><label><input type="checkbox" id="ports" checked>接口</label><label id="addressToggle"><input type="checkbox" id="address" checked>地址</label><label id="zoneToggle"><input type="checkbox" id="zones" checked>区域</label></div>
+      <div class="separator"></div><button class="plain" id="wide" aria-label="收起侧栏" title="收起侧栏"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M8 9l3 3-3 3"/></svg></button>
+    </div>
+    <div class="canvas" id="canvas">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="实验拓扑，可拖动画布，点击设备或链路查看详情"><g id="world"></g></svg>
+      <div class="zoom"><button id="minus" aria-label="缩小" title="缩小"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button><button id="scale" class="num" title="实际大小">100%</button><button id="plus" aria-label="放大" title="放大"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button><div class="separator"></div><button id="fit" title="适应画布" aria-label="适应画布"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button></div>
+      <div id="fault" hidden>拓扑绘制失败，请重新生成网页。</div><noscript>请在浏览器启用 JavaScript 后查看拓扑。</noscript>
+    </div>
+    <div class="statusbar"><span id="legend"><span class="portdot"></span> 规划端口 · 非运行状态</span><div class="spacer"></div><span class="hint">滚轮缩放　拖动画布　点击查看详情</span><div class="spacer"></div><span id="filename" class="filename"></span></div>
+  </div>
+  <aside id="sidebar"><nav aria-label="拓扑信息"><button data-tab="plan" aria-pressed="true">实验方案</button><button data-tab="devices" aria-pressed="false">设备清单</button><button data-tab="links" aria-pressed="false">链路清单</button></nav><div id="inspector"></div></aside>
+</main>
+<!--review-only-->
+<footer id="decision" hidden><span id="message" role="status" hidden></span><label id="consent" class="approval"><input type="checkbox" id="checked" autocomplete="off">我已查看并核对本次拓扑草图</label><button id="reject">退回修改</button><button id="approve" class="primary" disabled>确认并允许继续</button></footer>
+<script>
+function approval(){
+  if(!plan.interactive || location.hostname!=='127.0.0.1' || location.protocol!=='http:') return;
+  const approve=$('approve'),reject=$('reject'),check=$('checked'),mode=$('mode');
+  let finished=false, busy=false;
+  $('decision').hidden=false;mode.textContent='等待审阅';mode.className='mode live';
+  check.checked=false;check.onchange=()=>{approve.disabled=!check.checked;};
+  function end(state,text){
+    finished=true;mode.textContent=state;mode.className=state==='已批准'?'mode done':'mode';
+    $('consent').hidden=true;approve.hidden=reject.hidden=true;
+    $('message').textContent=text;$('message').hidden=false;
+  }
+  async function send(value,event){
+    if(!event.isTrusted||busy||finished||(value==='approved'&&!check.checked))return;
+    busy=true;approve.disabled=reject.disabled=check.disabled=true;
+    try{
+      const r=await fetch(location.pathname,{method:'POST',body:value,cache:'no-store',redirect:'error'});
+      if(r.status!==204)throw Error();
+      if(value==='approved')end('已批准','已确认这版草图。请回到对话告知 Agent 继续。');
+      else end('已退回','请回到对话说明需要调整的设备或连线。');
+    }catch{end('未确认','审阅连接已关闭，请回到对话核对任务状态。');}
+  }
+  approve.onclick=e=>send('approved',e);reject.onclick=e=>send('rejected',e);
+  window.addEventListener('pagehide',()=>{if(!finished&&!busy)navigator.sendBeacon(location.pathname,'rejected');});
+  setTimeout(()=>{if(!finished)end('已超时','请回到对话重新打开审阅页。');},600000);
+}
+</script>
+<!--/review-only-->
+<script id="plan-data" type="application/json">__LABDESK_DATA__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const plan = JSON.parse($('plan-data').textContent);
+const report = plan.report;
+const map = $('map'), world = $('world'), inspector = $('inspector');
+const nodes = new Map(plan.nodes.map(n => [n.name, n]));
+// The annotated canvas may need more room for two interface blocks. Keep
+// original eNSP coordinates in the inspector and in the native view.
+let placed=nodes, stretchX=1, stretchY=1, selection=[];
+function arrange(native){
+  stretchX=stretchY=1;
+  if(report&&!native){
+    for(const l of plan.links){
+      const a=nodes.get(l.left),b=nodes.get(l.right);
+      const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
+      if(dy<60&&dx>0)stretchX=Math.max(stretchX,Math.min(1.7,(l.leftAddress||l.rightAddress||l.leftVlan||l.rightVlan?365:260)/dx));
+      if(dx<65&&dy>0)stretchY=Math.max(stretchY,Math.min(1.5,205/dy));
+    }
+  }
+  placed=new Map(plan.nodes.map(n=>[n.name,{...n,x:n.x*stretchX,y:n.y*stretchY}]));
+}
+const colors = [['#2770a9','#8bbadd','#edf6ff'], ['#0b7769','#7ac1b3','#e8f8f4'], ['#996022','#e4b375','#fff5e6'], ['#75509c','#afa1d9','#f5f0ff']];
+const categories = {router:'路由器',switch:'交换机',pc:'终端',client:'客户端',server:'服务器',cloud:'云',laptop:'无线终端',firewall:'防火墙',ap:'接入点',ac:'无线控制器',device:'设备'};
+const drawing = new Map(), wires = [], occupied = [];
+const measure = document.createElement('canvas').getContext('2d');
+function element(parent, tag, text, cls) {
+  const e=document.createElement(tag);
+  if(cls) e.className=cls;
+  if(text!=null) e.textContent=text;
+  parent.append(e);
+  return e;
+}
+function svg(parent,tag,attrs={},text) {
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+  if(text!=null) e.textContent=text;
+  parent.append(e);
+  return e;
+}
+function deviceIcon(parent,device) {
+  const icon=svg(parent,'svg',{class:'icon',viewBox:'0 0 80 64','aria-hidden':'true'});
+  svg(icon,'use',{href:'#'+device.icon,width:80,height:64});
+}
+function address(n) {
+  if(!n.ip) return '';
+  let prefix=n.mask;
+  if(String(prefix).includes('.')) prefix=String(prefix).split('.').map(s=>Number(s).toString(2)).join('').replaceAll('0','').length;
+  return n.ip+(prefix==null||prefix===''?'':'/'+prefix);
+}
+function markControl(g, title, activate) {
+  svg(g,'title',{},title);
+  g.setAttribute('aria-label',title);
+  g.setAttribute('role','button');
+  g.setAttribute('tabindex','0');
+  g.onclick=activate;
+  g.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();} };
+}
+const fonts={name:'500 15px "Microsoft YaHei UI",sans-serif',note:'13px "Microsoft YaHei UI",sans-serif',
+  port:'14px Arial,sans-serif',addr:'14px Consolas,monospace',caption:'600 13px "Microsoft YaHei UI",sans-serif'};
+function size(text,font=fonts.addr){
+  measure.font=font;
+  return Math.ceil(measure.measureText(text).width)+9;
+}
+function box(x,y,w,h){return {x:x-w/2,y:y-h/2,w,h};}
+function overlap(b) {
+  return occupied.some(o=>b.x<o.x+o.w && b.x+b.w>o.x && b.y<o.y+o.h && b.y+b.h>o.y);
+}
+// A cable must intersect both the box extents and its projection onto the line normal.
+function crosses(a,b,r){
+  if(Math.max(a.x,b.x)<r.x||Math.min(a.x,b.x)>r.x+r.w||Math.max(a.y,b.y)<r.y||Math.min(a.y,b.y)>r.y+r.h)return false;
+  const dx=b.x-a.x,dy=b.y-a.y;
+  return Math.abs(dx*(r.y+r.h/2-a.y)-dy*(r.x+r.w/2-a.x))<=(Math.abs(dx)*r.h+Math.abs(dy)*r.w)/2;
+}
+const segments=[];
+function reserve(choices){
+  let fallback;
+  const clear=choices.find(b=>{
+    if(overlap(b))return false;
+    fallback??=b;
+    return !segments.some(([a,c])=>crosses(a,c,b));
+  });
+  if(!fallback){
+    // Fan-outs and parallel trunks can exhaust both sides of a wire. Use
+    // another row instead of painting directly over a neighbouring label.
+    const first=choices[0];
+    for(let step=1;!fallback&&step<=occupied.length+1;step++){
+      for(const sign of [-1,1]){
+        const b={...first,y:first.y+sign*step*(first.h+5)};
+        if(!overlap(b)){fallback=b;break;}
+      }
+    }
+  }
+  const chosen=clear||fallback||choices[0];
+  occupied.push(chosen);
+  return chosen;
+}
+function zoneLayer(parent) {
+  plan.zones.forEach((z,i)=>{
+    const group=z.members.map(name=>placed.get(name));
+    const x=Math.min(...group.map(n=>n.x))-110, y=Math.min(...group.map(n=>n.y))-90;
+    const w=Math.max(220,Math.max(...group.map(n=>n.x))+110-x), h=Math.max(...group.map(n=>n.y))+92-y;
+    const [ink,line,fill]=colors[i%colors.length];
+    svg(parent,'rect',{x,y,width:w,height:h,rx:10,fill,'fill-opacity':.52,stroke:line,'stroke-width':1.4,'stroke-dasharray':'7 5'});
+    const titleW=size(z.name,fonts.name), netW=size(z.subnet||'');
+    const second=titleW+netW>w-46;
+    function heading(text,cls,width,top,end){
+      const span=Math.min(w-26,width), left=end?x+w-13-span:x+13;
+      const t=svg(parent,'text',{x:left+span/2,y:top+15,'text-anchor':'middle',class:cls,style:'fill:'+ink},text);
+      if(span<width){t.setAttribute('textLength',span-9);t.setAttribute('lengthAdjust','spacingAndGlyphs');}
+      occupied.push({x:left,y:top,w:span,h:21});
+    }
+    heading(z.name,'zone-title',titleW,y+9,false);
+    if(z.subnet)heading(z.subnet,'subnet',netW,y+(second?30:9),!second);
+  });
+}
+// Reserve an entire block so the interface and its address can never swap ends.
+function labelBlock(g,lines,choices){
+  const w=Math.min(215,Math.max(...lines.map(([text,cls])=>size(text,fonts[cls]))));
+  const h=lines.length*19+2, b=reserve(choices(w,h));
+  // Make the whitespace between the rows of a label clickable as well.
+  svg(g,'rect',{x:b.x,y:b.y,width:w,height:h,fill:'transparent'});
+  lines.forEach(([text,cls],i)=>{
+    const label=svg(g,'text',{x:b.x+w/2,y:b.y+15+19*i,class:'label '+cls,'text-anchor':'middle'},text);
+    if(size(text,fonts[cls])>w){label.setAttribute('textLength',w-9);label.setAttribute('lengthAdjust','spacingAndGlyphs');}
+  });
+  return b;
+}
+function drawNode(n,parent) {
+  const g=svg(parent,'g',{class:'node'}), {x,y}=placed.get(n.name);
+  const lines=[[n.name,'name']];
+  if(!map.classList.contains('native')){
+    if(n.label!==n.name)lines.push([n.label,'note']);
+    if(report)reportNodeLines(n,lines);
+    else if(n.note&&n.note!==n.label)lines.push([n.note,'note']);
+    if(n.ip&&!n.dhcp)lines.push([address(n),'addr']);
+    if(report&&n.gateway&&!n.dhcp)lines.push(['GW '+n.gateway,'addr']);
+  }
+  svg(g,'rect',{class:'halo',x:x-35,y:y-32,width:70,height:64,rx:7});
+  svg(g,'use',{href:'#'+n.icon,x:x-34,y:y-27.2,width:68,height:54.4});
+  if(report)changeBadge(g,placed.get(n.name));
+  labelBlock(g,lines,(w,h)=>[
+    box(x,y+29+h/2,w,h),box(x-35-w/2,y,w,h),box(x+35+w/2,y,w,h),box(x,y-29-h/2,w,h),
+    box(x-32-w/2,y+22,w,h),box(x+32+w/2,y+22,w,h)
+  ]);
+  markControl(g,lines.map(r=>r[0]).join(' · '),()=>showDevice(n));
+  drawing.set(n.name,g);
+}
+function lineLabel(g,lines,p,center=false){
+  if(!lines.length)return;
+  const r=labelBlock(g,lines,(w,h)=>{
+    const choices=[],{x,y,dx,dy}=p;
+    const step=center?0:Math.min(24,Math.abs(dx)*w*.32+5);
+    const gap=(Math.abs(dy)*w+Math.abs(dx)*h)/2+6;
+    // Align both ends above a horizontal link, and mirror labels on fan-outs.
+    const preferred=Math.abs(dy)<.15?-Math.sign(dx):Math.abs(dx)<.15?-Math.sign(dy):-Math.sign(dx*dy);
+    const first=center?-preferred:preferred;
+    // With several cables at a port, try another row beside the cable before
+    // allowing any text to overprint a pin or the label of its neighbour.
+    for(const distance of [gap,gap+22,gap+44]){
+      for(const shift of [0,16,-16,32,-32]){
+        for(const side of [first,-first]){
+          const px=x+dx*(step+shift)-side*dy*distance,py=y+dy*(step+shift)+side*dx*distance;
+          choices.push(box(px,py,w,h));
+        }
+      }
+    }
+    return choices;
+  });
+  if(report&&!center){
+    const x=Math.max(r.x,Math.min(p.x,r.x+r.w)),y=Math.max(r.y,Math.min(p.y,r.y+r.h));
+    if(Math.hypot(x-p.x,y-p.y)>24)svg(g,'path',{class:'leader',d:`M${p.x},${p.y} L${x},${y}`});
+  }
+}
+function route(link,lane){
+  const a=placed.get(link.left),b=placed.get(link.right);
+  const len=Math.hypot(a.x-b.x,a.y-b.y)||1;
+  function middle(offset){
+    return {x:(a.x+b.x)/2-offset*(b.y-a.y)/len,y:(a.y+b.y)/2+offset*(b.x-a.x)/len};
+  }
+  const offset=lane*72*(a.name<b.name?1:-1);
+  const obstacles=[...placed.values()].filter(n=>n!==a&&n!==b).map(n=>box(n.x,n.y,72,67));
+  const mid=[offset,offset+88,offset-88,offset+160,offset-160].map(middle).find(m=>
+    !obstacles.some(r=>crosses(a,m,r)||crosses(m,b,r)))||middle(offset);
+  function pin(n){
+    const length=Math.hypot(mid.x-n.x,mid.y-n.y)||1;
+    const dx=(mid.x-n.x)/length,dy=(mid.y-n.y)/length;
+    const r=Math.min(length*.72,47);
+    return {x:n.x+r*dx,y:n.y+r*dy,dx,dy};
+  }
+  return {a,b,mid,left:pin(a),right:pin(b)};
+}
+function drawCable(link,index,parent,path){
+  const {a,b,mid,left,right}=path;
+  const g=svg(parent,'g',{class:'cable'});
+  // Lines run behind the device symbols, just as on the eNSP canvas. Red pins
+  // mark planned ports, never a claim that a simulator interface is up.
+  const d=`M${a.x},${a.y} L${mid.x},${mid.y} L${b.x},${b.y}`;
+  svg(g,'path',{d,stroke:'transparent','stroke-width':15,fill:'none'});
+  svg(g,'path',{d,class:'wire','stroke-dasharray':link.dashed?'7 5':'none'});
+  for(const [side,p] of [['left',left],['right',right]]){
+    const status=report?portStatus(link[side+'State']):'';
+    svg(g,'circle',{cx:p.x,cy:p.y,r:4.3,class:'pin '+status});
+    occupied.push(box(p.x,p.y,12,12));
+  }
+  segments.push([a,mid],[mid,b]);
+  markControl(g,linkTitle(link),()=>showLink(index));
+  wires.push(g);
+}
+function renderMap(native=false) {
+  world.replaceChildren();drawing.clear();wires.length=occupied.length=segments.length=0;
+  arrange(native);
+  const zones=svg(world,'g',{class:'zones'}), cables=svg(world,'g'), devices=svg(world,'g');
+  if(!native)zoneLayer(zones);
+  for(const n of placed.values())occupied.push(box(n.x,n.y,70,56));
+  const pair=l=>JSON.stringify([l.left,l.right].sort());
+  const lanes=new Map();
+  // Start n parallel cables at -(n-1)/2, independent of endpoint order.
+  for(const l of plan.links)lanes.set(pair(l),(lanes.get(pair(l))??.5)-.5);
+  const routes=plan.links.map((l,i)=>{
+    const key=pair(l), lane=lanes.get(key);
+    lanes.set(key,lane+1);
+    const path=route(l,lane);
+    drawCable(l,i,cables,path);
+    return path;
+  });
+  for(const n of plan.nodes)drawNode(n,devices);
+  plan.links.forEach((l,i)=>{
+    for(const side of ['left','right']){
+      const lines=[];
+      if(l[side+'Port'])lines.push([l[side+'Port'],'port']);
+      if(!native&&l[side+'Address'])lines.push([l[side+'Address'],'addr']);
+      if(!native&&l[side+'Vlan'])lines.push([l[side+'Vlan'],'note']);
+      if(!native&&report&&portStatus(l[side+'State'])==='down')lines.push([l[side+'State'],'port-down']);
+      lineLabel(wires[i],lines,routes[i][side]);
+    }
+  });
+  plan.links.forEach((l,i)=>{
+    if(!native&&l.caption)lineLabel(wires[i],[[report?'方案 · '+l.caption:l.caption,'caption']],{...routes[i].left,...routes[i].mid},true);
+  });
+  if(report&&!native)drawTips(svg(world,'g',{class:'tips'}));
+  select(...selection);
+}
+function select(name,index){
+  selection=[name,index];
+  const adjacent=new Set();
+  plan.links.forEach((link,i)=>{
+    const chosen=i===index||link.left===name||link.right===name;
+    if(chosen){adjacent.add(link.left);adjacent.add(link.right);}
+    wires[i].classList.toggle('selected',chosen);
+    wires[i].classList.toggle('dim',(name!=null||index!=null)&&!chosen);
+  });
+  drawing.forEach((g,id)=>{
+    g.classList.toggle('selected',id===name||(index!=null&&adjacent.has(id)));
+    g.classList.toggle('dim',(name!=null||index!=null)&&id!==name&&!adjacent.has(id));
+  });
+}
+const paths={
+  paper:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
+  plan:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
+  zones:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',
+  check:'M20 11v9H4V4h11M8 11l4 4 9-10',
+  hint:'M12 3a7 7 0 0 0-4 12v2h8v-2A7 7 0 0 0 12 3ZM9 21h6',
+  arrow:'M9 6l6 6-6 6'
+};
+function glyph(parent,kind){const g=svg(parent,'svg',{viewBox:'0 0 24 24',class:'glyph','aria-hidden':'true'});svg(g,'path',{d:paths[kind]});}
+function section(title,kind){const part=element(inspector,'section');const h=element(part,'h2');glyph(h,kind);h.append(document.createTextNode(title));return part;}
+function list(part,values){const ul=element(part,'ul');for(const text of values) element(ul,'li',text);}
+function showPlan(){
+  if(report)showResults();
+  if(plan.taskRequirements)element(section('实验目标','paper'),'p',plan.taskRequirements);
+  if(plan.summary)element(section('组网方案','plan'),'p',plan.summary);
+  if(plan.zones.length){
+    const part=section(report?'方案分区':'网络分区','zones');
+    plan.zones.forEach((zone,i)=>{
+      const row=element(part,'div',null,'zone-row');
+      const [ink,line,fill]=colors[i%colors.length];
+      const swatch=element(row,'span',null,'swatch');
+      swatch.style.background=fill; swatch.style.borderColor=line;
+      const text=element(row,'div');element(text,'strong',zone.name).style.color=ink;
+      element(text,'small',zone.subnet||zone.members.join('、'));
+    });
+  }
+  if(plan.assumptions.length) list(section(report?'方案假设':'待核对的假设','hint'),plan.assumptions);
+  if(report){showEvidence();return;}
+  const checks=[];
+  for(const item of plan.expected.checks||[]){
+    if(item.ping) checks.push(`${item.target}  →  ${item.ping}  连通`);
+    for(const [k,v] of Object.entries(item.expect||{})) checks.push(`${item.target} · ${k}  包含 ${v}`);
+  }
+  checks.push(...(plan.expected.manual||[]));
+  if(checks.length) list(section('验收条件','check'),checks);
+  const details=element(inspector,'details');element(details,'summary','查看原始数据');
+  element(details,'pre',JSON.stringify({expected:plan.expected,drawing:plan.drawing,mermaid:plan.mermaid},null,2));
+}
+function endpointText(link,side){
+  const n=nodes.get(link[side]);
+  const ip=link[side+'Address']||(report&&(n.dhcp?'DHCP':address(n)));
+  return [link[side+'Port']||'接口待定',ip,link[side+'Vlan'],link[side+'State']].filter(Boolean).join(' · ');
+}
+function linkTitle(link){return [link.left,endpointText(link,'left'),'—',link.right,endpointText(link,'right'),link.caption].filter(Boolean).join(' ');}
+function entry(parent,heading,sub,action,node){
+  const row=element(parent,'button',null,'item');
+  if(node)deviceIcon(row,node);
+  const text=element(row,'span',null,'text');element(text,'strong',heading);if(sub)element(text,'small',sub);
+  glyph(element(row,'span',null,'chevron'),'arrow');row.onclick=action;
+}
+function deviceRow(n,parent=inspector){entry(parent,n.name,[n.model||categories[n.icon],n.dhcp?'DHCP':address(n),n.note,report?changeText(n):''].filter(Boolean).join(' · '),()=>showDevice(n),n);}
+function linkRow(link,i){entry(inspector,`${link.left}  —  ${link.right}`,[endpointText(link,'left'),endpointText(link,'right')].join('  ↔  ')+(link.caption?' · '+link.caption:''),()=>showLink(i));}
+function tab(name,detail=false){
+  inspector.replaceChildren();inspector.scrollTop=0;
+  document.querySelectorAll('[data-tab]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.tab===name));
+  if(detail){
+    if($('workspace').classList.contains('wide')) toggleSidebar();
+    const back=element(inspector,'button','← 返回清单','back plain');back.onclick=()=>tab(name);
+    if(matchMedia('(max-width:760px)').matches) $('sidebar').scrollIntoView({block:'start'});
+    return;
+  }
+  select();
+  if(name==='plan')showPlan();
+  if(name==='devices'){
+    if(report)deviceDirectory();else plan.nodes.forEach(n=>deviceRow(n));
+  }
+  if(name==='history'&&report)showHistory();
+  if(name==='links'){
+    if(!plan.links.length)element(section('链路','plan'),'p',report?'工程没有有线链路。':'本次草图未规划连线。');
+    plan.links.forEach(linkRow);
+  }
+}
+function showDevice(n,initialTab){
+  tab('devices',true);select(n.name);
+  const part=element(inspector,'section');element(part,'h2',n.name,'detailname');
+  const data=element(part,'div',null,'data');
+  const zone=plan.zones.filter(z=>z.members.includes(n.name)).map(z=>z.name).join('、');
+  if(report)showDeviceReport(n,data,zone,initialTab);
+  else for(const [k,v] of [['设备型号',n.model||'未指定'],['图中标注',n.label!==n.name?n.label:''],['说明',n.note],['区域',zone],['IP 地址',address(n)],['网关',n.gateway],['坐标',`${n.x}, ${n.y}`]]){
+    if(v){element(data,'span',k);element(data,'b',v);}
+  }
+  const links=plan.links.filter(l=>l.left===n.name||l.right===n.name);
+  section(`相邻链路 · ${links.length}`,'plan');
+  links.forEach(link=>linkRow(link,plan.links.indexOf(link)));
+}
+function showLink(index){
+  const l=plan.links[index];tab('links',true);select(null,index);
+  const part=section('链路两端','plan');
+  if(l.caption)element(part,'p',(report?'方案标注：':'')+l.caption);
+  for(const side of ['left','right']){
+    const n=nodes.get(l[side]);entry(part,n.name,endpointText(l,side),()=>showDevice(n),n);
+    if(report)linkEvidence(part,n,l,side);
+  }
+}
+let scale=1, tx=0, ty=0, drag=null;
+function position(){world.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);$('scale').textContent=Math.round(scale*100)+'%';}
+function fit(){
+  const bounds=world.getBBox(),width=map.clientWidth,height=map.clientHeight;
+  if(!width||!height)return;
+  const print=matchMedia('print').matches, pad=width<600?12:24, bottom=print?pad:62;
+  scale=Math.min(1.45,(width-2*pad)/Math.max(1,bounds.width),(height-bottom-pad)/Math.max(1,bounds.height));
+  scale=Math.max(.005,scale);
+  tx=(width-bounds.width*scale)/2-bounds.x*scale;
+  ty=(height+pad-bottom-bounds.height*scale)/2-bounds.y*scale;
+  position();
+}
+function zoom(value,x=map.clientWidth/2,y=map.clientHeight/2){
+  const next=Math.max(.005,Math.min(5,value));
+  tx=x-(x-tx)*next/scale; ty=y-(y-ty)*next/scale;scale=next;position();
+}
+function toggleSidebar(){
+  const wide=$('workspace').classList.toggle('wide');
+  $('wide').title=wide?'展开侧栏':'收起侧栏';$('wide').setAttribute('aria-label',$('wide').title);
+}
+function setView(native){
+  map.classList.toggle('native',native);
+  renderMap(native);
+  $('annotated').setAttribute('aria-pressed',!native);
+  $('native').setAttribute('aria-pressed',native);
+  $('zoneToggle').hidden=native||!plan.zones.length;
+  $('addressToggle').hidden=native||!(plan.nodes.some(n=>n.ip||n.addresses?.length)||plan.links.some(l=>l.leftAddress||l.rightAddress));
+  fit();
+}
+function controls(){
+  $('annotated').onclick=()=>setView(false);$('native').onclick=()=>setView(true);
+  $('plus').onclick=()=>zoom(scale*1.25);$('minus').onclick=()=>zoom(scale/1.25);
+  $('scale').onclick=()=>zoom(1);$('fit').onclick=fit;$('wide').onclick=toggleSidebar;
+  $('print').onclick=()=>{tab('plan');window.print();};
+  window.addEventListener('beforeprint',fit);window.addEventListener('afterprint',fit);
+  for(const name of ['ports','address','zones']) $(name).onchange=()=>map.classList.toggle('no-'+name,!$(name).checked);
+  document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>tab(btn.dataset.tab));
+  map.addEventListener('wheel',e=>{
+    e.preventDefault();const rect=map.getBoundingClientRect();zoom(scale*(e.deltaY<0?1.12:1/1.12),e.clientX-rect.left,e.clientY-rect.top);
+  },{passive:false});
+  map.onpointerdown=e=>{
+    if(e.button!==0||e.target.closest('.node,.cable'))return;
+    drag={x:e.clientX,y:e.clientY,tx,ty};map.setPointerCapture(e.pointerId);map.classList.add('dragging');
+  };
+  map.onpointermove=e=>{if(drag){tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;position();}};
+  map.onpointerup=e=>{
+    if(drag && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)tab('plan');
+    drag=null;map.classList.remove('dragging');
+  };
+  map.onpointercancel=()=>{drag=null;map.classList.remove('dragging');};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')tab('plan');});
+  new ResizeObserver(fit).observe(map);
+}
+/*__REPORT_UI__*/
+try{
+  if(report)initReport();
+  document.title=plan.title+(report?' · eNSP 实验报告':' · eNSP 拓扑草图');$('title').textContent=plan.title;
+  $('counts').textContent=`${plan.nodes.length} 台设备　${plan.links.length} 条链路`;
+  $('filename').textContent=plan.name;
+  setView(false);tab('plan');controls();if(plan.interactive)approval();
+}catch(error){$('fault').hidden=false;console.error(error);}
+</script>
+</body>
+</html>

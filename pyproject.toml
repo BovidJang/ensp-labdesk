@@ -1,0 +1,29 @@
+[project]
+name = "ensp-labdesk"
+dynamic = ["version"]
+description = "让 Agent 编写 eNSP 拓扑、重新打开工程、启动设备并下发配置。"
+readme = "README.md"
+authors = [{name = "BovidJang"}]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = ["ensp", "mcp", "network-lab", "huawei"]
+dependencies = [
+  "mcp>=1.22,<2",
+]
+
+[project.scripts]
+ensp-labdesk = "ensp_labdesk.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "ensp_labdesk.__version__"}
+
+[tool.setuptools.package-data]
+ensp_labdesk = ["review_template.html", "report_ui.js"]
