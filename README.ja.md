@@ -4,7 +4,7 @@
 
 **課題文や構成図から eNSP でネットワークを構築し、疎通を確認して、オフラインで読めるレポートを作成します。**
 
-[英語](README.md) · [簡体字中国語](README.zh-CN.md) · [スペイン語](README.es.md) · **日本語** · [ドイツ語](README.de.md) · [ポルトガル語（ブラジル）](README.pt-BR.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · **日本語** · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)

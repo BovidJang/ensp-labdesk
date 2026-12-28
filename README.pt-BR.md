@@ -4,7 +4,7 @@
 
 **Monte um laboratório no eNSP a partir de um enunciado ou diagrama, teste a conectividade e receba um relatório para consulta offline.**
 
-[Inglês](README.md) · [Chinês simplificado](README.zh-CN.md) · [Espanhol](README.es.md) · [Japonês](README.ja.md) · [Alemão](README.de.md) · **Português (Brasil)**
+[English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · **Português (Brasil)**
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)

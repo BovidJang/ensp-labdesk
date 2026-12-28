@@ -4,7 +4,7 @@
 
 **Erstelle aus einer Aufgabe oder Skizze ein eNSP-Labor, prüfe die Erreichbarkeit und erhalte einen Bericht für die Offline-Nutzung.**
 
-[Englisch](README.md) · [Chinesisch (vereinfacht)](README.zh-CN.md) · [Spanisch](README.es.md) · [Japanisch](README.ja.md) · **Deutsch** · [Portugiesisch (Brasilien)](README.pt-BR.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [日本語](README.ja.md) · **Deutsch** · [Português (Brasil)](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)

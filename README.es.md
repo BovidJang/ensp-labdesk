@@ -4,7 +4,7 @@
 
 **Crea un laboratorio de eNSP a partir de un enunciado o un diagrama, comprueba la conectividad y obtén un informe sin conexión.**
 
-[Inglés](README.md) · [Chino simplificado](README.zh-CN.md) · **Español** · [Japonés](README.ja.md) · [Alemán](README.de.md) · [Portugués (Brasil)](README.pt-BR.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · **Español** · [日本語](README.ja.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)

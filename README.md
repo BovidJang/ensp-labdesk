@@ -4,7 +4,7 @@
 
 **Build an eNSP lab from a prompt or diagram, test connectivity and get an offline report.**
 
-**English** · [Simplified Chinese](README.zh-CN.md) · [Spanish](README.es.md) · [Japanese](README.ja.md) · [German](README.de.md) · [Portuguese (Brazil)](README.pt-BR.md)
+**English** · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
