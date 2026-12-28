@@ -4,7 +4,7 @@
 
 **让 AI Agent 根据题目和参考图搭建 eNSP 网络，验证连通性并交付离线报告。**
 
-[English](README.md)
+[英语](README.md) · **简体中文** · [西班牙语](README.es.md) · [日语](README.ja.md) · [德语](README.de.md) · [葡萄牙语（巴西）](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)

@@ -4,7 +4,7 @@
 
 **Build an eNSP lab from a prompt or diagram, test connectivity and get an offline report.**
 
-[简体中文](README.zh-CN.md)
+**English** · [Simplified Chinese](README.zh-CN.md) · [Spanish](README.es.md) · [Japanese](README.ja.md) · [German](README.de.md) · [Portuguese (Brazil)](README.pt-BR.md)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
@@ -17,9 +17,9 @@
 
 ensp-labdesk is a local MCP server for Windows. Give your agent a lab description or a screenshot of a network diagram. It drafts the topology for you to inspect in your browser. **You approve the devices, ports and addresses before the agent can create or change the project.**
 
-![Example report showing head office and branch networks on the left, with topology checks and two connectivity tests on the right](docs/images/report-overview.png)
+![Example report showing head office and branch networks on the left, with topology checks and two connectivity tests on the right](docs/images/report-overview-en.png)
 
-*The screenshot uses the built-in Chinese interface and simulated data. In the offline report, select a device to see its configuration changes or a link to inspect both endpoints.*
+*Both screenshots use sample data and English translations of the Chinese interface. In the offline report, select a device to see configuration changes or a link to inspect both endpoints.*
 
 ## Quick start
 
@@ -90,11 +90,11 @@ Copy this prompt into your agent.
 > Show me the draft, plan and assumptions, then open the review page and wait for my approval. Before reloading eNSP, remind me to save my work and ask permission to close the old window.
 > Ping AR2 from AR1 and AR1 from AR2. Compare the actual topology with the plan and give me an offline HTML report with both results.
 
-![Read-only preview of the example lab, with both GE0/0/0 interfaces, planned addresses and the two ping checks](docs/images/topology-preview.png)
+![Read-only preview of the example lab, with both GE0/0/0 interfaces, planned addresses and the two ping checks](docs/images/topology-preview-en.png)
 
-*This preview uses sample data. Red dots mark planned ports. The link in chat opens a read-only copy. Only the local review page opened by the agent accepts a decision.*
+*Red dots mark planned ports. The link in chat opens a read-only preview. Submit your decision on the separate review page that the agent opens in your browser.*
 
-1. **Check the draft.** Inspect both ports and addresses. To request changes, select **退回修改** and describe the changes in chat. To approve, tick **我已查看并核对本次拓扑草图**, select **确认并允许继续**, then tell the agent you approved.
+1. **Review the draft.** Check the ports and IP addresses at both ends. To request changes, select the left button at the bottom of the review page and describe your changes in chat. To approve, tick the checkbox and select the blue button on the right. Then tell the agent you approved.
 2. **Save your current work.** Reloading forcibly closes eNSP and discards unsaved changes. Save before agreeing to the reload. If the title bar omits the project name, also check the canvas.
 3. **Open the report.** Look for the static topology check, the comparison with the plan and both ping results. With the example paths, the file is `D:\agent\labs\two-routers\two-routers.report.html`. To share across computers, copy the HTML file. `reportLink` points to a local file.
 
@@ -295,7 +295,7 @@ With `start_x=-1` and `start_y=-1`, Windows PowerShell first tries UI Automation
 
 Device names must match exactly. Only specified properties are compared. Omit `links` to skip link comparison or use `links=[]` to require no links. After checking the screen, pass `manual_results={"Check the terminal screen":true}` to `lab_verify`, using the actual Boolean result.
 
-If neither device assertions nor manual items are declared, supply results for the exact keys in `manualRequired`. The defaults are `终端连通性` for a terminal-only lab and `实验要求已核验` for a lab with consoles. Terminal-only startup skips console polling and returns `allReady=false`. Verify connectivity manually.
+If the plan has no device assertions or manual checks, the server asks you to verify terminal connectivity for a terminal-only lab or confirm the lab requirements for a lab with consoles. Copy each key from `manualRequired` into `manual_results` exactly as returned, preserving the original language. Terminal-only startup skips console polling and returns `allReady=false`. Verify connectivity manually.
 
 </details>
 
